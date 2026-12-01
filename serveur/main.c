@@ -2,6 +2,8 @@
 #include <stdlib.h>
 #include <getopt.h>
 #include "../commun/opt.h"
+#include "../commun/action.h"
+
 
 int main(int argc,char *argv[]){
 
@@ -40,7 +42,39 @@ int main(int argc,char *argv[]){
     //
     
     //boucle ou on recoit les commandes du client
-    //demande = recvall()
+
+    
+    paquet_action request;
+    //recvfrom(&request);
+    
+    switch (request.action){
+    case UPL:       
+
+        FILE *f = fopen(request.chemin,"wb");
+        char buffer[1028];
+        while(recvfrom(&buffer)!=NULL){//tant que l'on recoit des paquets
+
+            if(request.compress == 1){//compress == true
+                //décompresse, on appelle la fonction qui décompresse
+            }
+            //enlever les headers du paquet si il y en a 
+            fwrite(buffer,sizeof(buffer),1,f);
+        }
+        fclose(f);
+
+        break;
+
+    case DL :
+        break;
+    case MDP:
+        break;
+    case RM:
+        break;
+    case INT:
+        break;
+    default:
+        break;
+    }
     /*
     while(demande){
 
