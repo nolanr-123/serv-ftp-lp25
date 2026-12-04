@@ -25,6 +25,4 @@ typedef struct {
     uint8_t compress;//mettre une valeur true/false pour activer ou non la compression du fichier
 }paquet_action;
 
-//il faut ajouter un paquet pour envoyer par petit bout les fichiers
-// a faire par la personne qui s'occupe du réseau
 #endif

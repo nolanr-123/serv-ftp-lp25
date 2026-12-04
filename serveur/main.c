@@ -7,7 +7,7 @@
 
 #include "../commun/opt.h"
 #include "../commun/action.h"
-
+#include "../commun/communication.h"
 
 int main(int argc,char *argv[]){
 
@@ -52,57 +52,64 @@ int main(int argc,char *argv[]){
     //recvfrom(&request);
     
     switch (request.action){
-    case UPL:       
+    case UPL: { // le client demande un Upload 
         FILE *f_UPL = fopen(request.chemin,"wb");
         if(!f_UPL){
             perror("Erreur d'ouverture du fichier");
+            break;
         }
-        char buffer_UPL[1028];
-        while(recvfrom(&buffer_UPL)!=NULL){//tant que l'on recoit des paquets
+        paquet packet_UPL;
+        while(recv_paquet(sock,&packet_UPL) >= 0){//tant que l'on recoit des paquets
 
             if(request.compress == 1){//compress == true
                 //décompresse, on appelle la fonction qui décompresse
             }
-            //enlever les headers du paquet si il y en a 
-            fwrite(buffer_UPL,sizeof(buffer_UPL),1,f_UPL);
+            fwrite(packet_UPL.data,sizeof(uint8_t),packet_UPL.size,f_UPL);
         }
         fclose(f_UPL);
 
         break;
-
-    case DL :
-        FILE *f_DL = fopen(request.chemin,"wb");
+    }
+    case DL :{ // le client demande un Download
+        FILE *f_DL = fopen(request.chemin,"rb");
         if(!f_DL){
             perror("Erreur d'ouverture du fichier");
+            break;
         }
-        char buffer_DL[1024];
-        while(fread(&buffer_DL,sizeof(buffer_DL),1,f_DL) > 0){
+        paquet packet_DL;
+        size_t nb_lu;
+        while((nb_lu = fread(&packet_DL.data,sizeof(uint8_t),MAX_SIZE,f_DL)) > 0){
+            packet_DL.size = (uint16_t)nb_lu;
             if(request.compress == 1){//compress == true
                 //compresse, on appelle la fonction qui compresse
             }
-            send(buffer_DL);
+            send_paquet(sock,&packet_DL);
         }
+        packet_DL.size = 0; // envoie d'un paquet vide pour monter la fin de l'envoie du fichier
+        send_paquet(sock,&packet_DL);
         fclose(f_DL);
         break;
-    case MDP:
+    }
+    case MDP:{
         //on fait un fichier avec le mdp écrit, on lit ce fichier avec fread et on envoie le buffer
         break;
-    case RM:
+    }
+    case RM:{
         int succes = rmdir(request.chemin);
         if(succes == -1){
             perror("erreur de suppression");
         }
         break;
-    case INT:
+    }
+    case INT:{
         //mode interactif a lancé
         break;
-    default:
+    }
+    default:{
         break;
     }
-    /*
-    while(demande){
-
-    }*/
+    }
+    
     
     return 0;
 }
