@@ -674,6 +674,14 @@ int transfert_recevoir(int socket_fd, const char *destination,
             protocole_liberer(&message);
             return valide ? 0 : -1;
         }
+        if (message.type == message_transfert_fin_entree) {
+            bool valide = message.taille_donnees == 0;
+            protocole_liberer(&message);
+            if (!valide) {
+                return -1;
+            }
+            continue;
+        }
         if (fichier_destination_exact_recu) {
             protocole_liberer(&message);
             return -1;
@@ -682,14 +690,6 @@ int transfert_recevoir(int socket_fd, const char *destination,
             message.taille_donnees < taille_meta_entree) {
             protocole_liberer(&message);
             return -1;
-        }
-        if (message.type == message_transfert_fin_entree) {
-            bool valide = message.taille_donnees == 0;
-            protocole_liberer(&message);
-            if (!valide) {
-                return -1;
-            }
-            continue;
         }
 
         donnees = message.donnees;
@@ -750,15 +750,10 @@ int transfert_recevoir(int socket_fd, const char *destination,
         }
 
         if (type == entree_repertoire && compresse == 0 && taille == 0) {
-            if (creer_repertoire(chemin_complet) != 0 ||
-                protocole_recevoir(socket_fd, &message) != 0 ||
-                message.type != message_transfert_fin_entree ||
-                message.taille_donnees != 0) {
-                protocole_liberer(&message);
+            if (creer_repertoire(chemin_complet) != 0) {
                 free(chemin_complet);
                 return -1;
             }
-            protocole_liberer(&message);
         } else if (type == entree_fichier && compresse <= 1) {
             char *separateur = strrchr(chemin_complet, '/');
             int resultat;
