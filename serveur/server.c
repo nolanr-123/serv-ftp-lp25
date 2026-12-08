@@ -1,4 +1,5 @@
 #include "server.h"
+#include "../commun/opt.h"
 
 #include <getopt.h>
 #include <errno.h>
@@ -22,14 +23,6 @@ void serveur_afficher_aide(const char *nom_programme) {
 
 /* Analyse les options de la ligne de commande et remplit la structure de configuration. */
 resultat_options_serveur serveur_lire_options(int argc, char *argv[], configuration_serveur *configuration) {
-    static const struct option options[] = {
-        {"help", no_argument, NULL, 'h'},
-        {"port", required_argument, NULL, 'P'},
-        {"password", required_argument, NULL, 'p'},
-        {"root", required_argument, NULL, 'r'},
-        {"multi", no_argument, NULL, 'm'},
-        {NULL, 0, NULL, 0}
-    };
     bool mot_de_passe_fourni = false;
     int option;
 
@@ -42,7 +35,8 @@ resultat_options_serveur serveur_lire_options(int argc, char *argv[], configurat
     configuration->mode = serveur_connexion_unique;
 
     optind = 1;
-    while ((option = getopt_long(argc, argv, "hP:p:r:m", options, NULL)) != -1) {
+    while ((option = getopt_long(argc, argv, "hP:p:r:m",
+                                 serveur_options_longues, NULL)) != -1) {
         switch (option) {
         case 'h':
             return options_serveur_aide;
@@ -53,8 +47,7 @@ resultat_options_serveur serveur_lire_options(int argc, char *argv[], configurat
 
             errno = 0;
             port = strtoul(optarg, &fin, 10);
-            if (errno != 0 || optarg[0] == '\0' || *fin != '\0' ||
-                port == 0 || port > UINT16_MAX) {
+            if (errno != 0 || optarg[0] == '\0' || *fin != '\0' ||port == 0 || port > UINT16_MAX) {
                 return options_serveur_erreur;
             }
             configuration->port = (uint16_t)port;

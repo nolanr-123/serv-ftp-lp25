@@ -1,29 +1,31 @@
-#ifndef opt_H
+#ifndef COMMUN_OPT_H
+#define COMMUN_OPT_H
 #include <getopt.h>
 
-// Utilisé dans client/client.c et serveur/server.c
 
-struct option options_client[] = {
-    {.name="help",.has_arg=0,.flag=0,.val='h'},
-    {.name="serveur",.has_arg=1,.flag=0,.val='s'},
-    {.name="port",.has_arg=1,.flag=0,.val='P'},//si l'option pas appellé -> port par défault utilisé (2121)
-    {.name="password",.has_arg=2,.flag=0,.val='p'},//si pas fournit à demander interactivement
-    {.name="source",.has_arg=1,.flag=0,.val='f'},
-    {.name="upload",.has_arg=1,.flag=0,.val='u'},
-    {.name="compress",.has_arg=1,.flag=0,.val='z'},
-    {.name="download",.has_arg=1,.flag=0,.val='d'},
-    {.name="remove",.has_arg=1,.flag=0,.val='r'},
-    {.name="interactive",.has_arg=0,.flag=0,.val='i'},
-    {.name=0,.has_arg=0,.flag=0,.val=0}
+// rectification, bel et bien utilisé
+static const struct option client_options_longues[] = {
+    {"help", no_argument, 0, 'h'},
+    {"server", required_argument, 0, 's'},
+    {"serveur", required_argument, 0, 's'},
+    {"port", required_argument, 0, 'P'},
+    {"password", required_argument, 0, 'p'},
+    {"source", required_argument, 0, 'f'},
+    {"upload", no_argument, 0, 'u'},
+    {"compress", no_argument, 0, 'z'},
+    {"download", no_argument, 0, 'd'},
+    {"remove", no_argument, 0, 'r'},
+    {"interactive", no_argument, 0, 'i'},
+    {0, 0, 0, 0}
 };
 
-struct option options_serveur[] = {
-    {.name="help",.has_arg=0,.flag=0,.val='h'},
-    {.name="port",.has_arg=1,.flag=0,.val='P'},
-    {.name="password",.has_arg=1,.flag=0,.val='p'},
-    {.name="root",.has_arg=1,.flag=0,.val='r'},
-    {.name="multi",.has_arg=0,.flag=0,.val='m'},
-    {.name=0,.has_arg=0,.flag=0,.val=0}
+static const struct option serveur_options_longues[] = {
+    {"help", no_argument, 0, 'h'},
+    {"port", required_argument, 0, 'P'},
+    {"password", required_argument, 0, 'p'},
+    {"root", required_argument, 0, 'r'},
+    {"multi", no_argument, 0, 'm'},
+    {0, 0, 0, 0}
 };
 
 #endif

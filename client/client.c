@@ -1,4 +1,5 @@
 #include "client.h"
+#include "../commun/opt.h"
 
 #include <errno.h>
 #include <getopt.h>
@@ -9,11 +10,11 @@
 
 /* Affiche l'aide sur la ligne de commande. */
 void client_afficher_aide(const char *nom_programme) {
-    printf("Usage: %s -s SERVEUR [-P PORT] [-p MOT_DE_PASSE] -f CHEMIN ACTION\n"
+    printf("Usage: %s -s SERVEUR -p MOT_DE_PASSE [-P PORT] -f CHEMIN ACTION\n"
            "  -h, --help       Affiche cette aide\n"
            "  -s, --server     Adresse IP ou nom DNS (defaut: 127.0.0.1)\n"
            "  -P, --port       Port TCP (defaut: %u)\n"
-           "  -p, --password   Mot de passe (demande s'il est omis)\n"
+           "  -p, --password   Mot de passe obligatoire\n"
            "  -f, --source     Fichier/dossier source ou destination locale\n"
            "  -u, --upload     Envoi brut de -f\n"
            "  -z, --compress   Envoi compresse de -f\n"
@@ -36,19 +37,6 @@ static int definir_action(options_client *options, bool *action_fournie, action_
 
 
 resultat_options_client client_lire_options(int argc, char *argv[], configuration_client *configuration, options_client *options) {
-    static const struct option options_longues[] = {
-        {"help", no_argument, NULL, 'h'},
-        {"server", required_argument, NULL, 's'},
-        {"port", required_argument, NULL, 'P'},
-        {"password", required_argument, NULL, 'p'},
-        {"source", required_argument, NULL, 'f'},
-        {"upload", no_argument, NULL, 'u'},
-        {"compress", no_argument, NULL, 'z'},
-        {"download", no_argument, NULL, 'd'},
-        {"remove", no_argument, NULL, 'r'},
-        {"interactive", no_argument, NULL, 'i'},
-        {NULL, 0, NULL, 0}
-    };
     bool action_fournie = false;
     int option;
 
@@ -65,7 +53,8 @@ resultat_options_client client_lire_options(int argc, char *argv[], configuratio
     options->mode_compression = transfert_brut;
 
     optind = 1;
-    while ((option = getopt_long(argc, argv, "hs:P:p:f:uzdri", options_longues, NULL)) != -1) {
+    while ((option = getopt_long(argc, argv, "hs:P:p:f:uzdri",
+                                 client_options_longues, NULL)) != -1) {
         switch (option) {
         case 'h':
             return options_client_aide;
@@ -155,6 +144,10 @@ resultat_options_client client_lire_options(int argc, char *argv[], configuratio
     }
     if (options->action == action_supprimer &&
         options->nombre_chemins_distants == 0) {
+        return options_client_erreur;
+    }
+    if (configuration->mot_de_passe == NULL ||
+        configuration->mot_de_passe[0] == '\0') {
         return options_client_erreur;
     }
     return options_client_ok;

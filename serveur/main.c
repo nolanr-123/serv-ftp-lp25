@@ -5,7 +5,8 @@
 
 int main(int argc, char *argv[]) {
     configuration_serveur config;
-    resultat_options_serveur res = serveur_lire_options(argc, argv, &config);
+    resultat_options_serveur res =
+        serveur_lire_options(argc, argv, &config);
 
     if (res == options_serveur_aide) {
         serveur_afficher_aide(argv[0]);
