@@ -10,6 +10,8 @@ par exemple:
 etc...
 */
 
+//Pas utilisé pour l'instant
+
 typedef enum{
     UPL, //UPLOAD
     DL, //DOWNLOAD

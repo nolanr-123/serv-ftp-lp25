@@ -5,6 +5,8 @@
 
 #define MAX_SIZE 1024
 
+//Pas utilisé pour l'instant
+
 typedef struct{
     uint16_t size;
     uint8_t data[MAX_SIZE];

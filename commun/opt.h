@@ -1,6 +1,7 @@
 #ifndef opt_H
 #include <getopt.h>
 
+// Utilisé dans client/client.c et serveur/server.c
 
 struct option options_client[] = {
     {.name="help",.has_arg=0,.flag=0,.val='h'},
