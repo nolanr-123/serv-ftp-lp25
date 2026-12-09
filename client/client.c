@@ -34,20 +34,6 @@ void client_afficher_aide(const char *nom_programme) {
 
 
 
-static int definir_action(options_client *options, bool *action_fournie, action_client action, mode_compression mode) {
-    if (*action_fournie) {
-        return -1;
-    }
-
-    options->action = action;
-    options->mode_compression = mode;
-    *action_fournie = true;
-    return 0;
-}
-
-
-
-
 resultat_options_client client_lire_options(int argc, char *argv[], configuration_client *configuration, client_options *options) {
     int option;
 
@@ -143,7 +129,10 @@ static int client_lire_reponse(int socket_client) {
     return reponse.data[0] == REPONSE_OK ? 0 : -1;
 }
 
-
+static void client_afficher_progression(
+    uint64_t octets_transferes,
+    uint64_t taille_totale,
+    void *contexte);
 
 static int client_authentifier(int socket_client, const char *mot_de_passe) {
     paquet demande = {0};
