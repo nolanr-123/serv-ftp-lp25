@@ -1,5 +1,9 @@
-#ifndef action_H
+#ifndef COMMUN_ACTION_H
+#define COMMUN_ACTION_H
+
 #include <stdint.h>
+
+#define ACTION_CHEMIN_MAX 512
 
 //ici on met les codes des actions que le client envoie au serveur
 
@@ -10,21 +14,28 @@ par exemple:
 etc...
 */
 
-//Pas utilisé pour l'instant
 
 typedef enum{
-    UPL, //UPLOAD
-    DL, //DOWNLOAD
-    MDP, //MOT DE PASSE
-    RM, //REMOVE
-    INT //INTERACTIVE
+    UPL = 1,
+    DL,
+    MDP,
+    RM,
+    INT,
+    LST
 }enum_action;
 
 
 typedef struct {
-    uint8_t action;//une des valeurs du enum ci dessus
-    char chemin[512];//une chaine de caractère qui est la source ou la destination 
-    uint8_t compress;//mettre une valeur true/false pour activer ou non la compression du fichier
-}paquet_action;
+    uint8_t action;
+    char chemin[ACTION_CHEMIN_MAX];
+    uint8_t compress;
+} paquet_action;
+
+#endif
+
+
+
+
+
 
 #endif
