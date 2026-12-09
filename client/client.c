@@ -1,12 +1,20 @@
+#define _DEFAULT_SOURCE
+
 #include "client.h"
+#include "../commun/action.h"
 #include "../commun/opt.h"
+#include "../network/communication.h"
+#include "../transfer/transfer.h"
 
 #include <errno.h>
-#include <getopt.h>
-#include <stdbool.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
+
+#define REPONSE_OK 0
 
 /* Affiche l'aide sur la ligne de commande. */
 void client_afficher_aide(const char *nom_programme) {
