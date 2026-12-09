@@ -278,3 +278,26 @@ int client_lancer(const configuration_client *configuration, const client_option
     return resultat;
 }
 
+
+//a verifier
+static void client_afficher_progression(
+    uint64_t octets_transferes,
+    uint64_t taille_totale,
+    void *contexte) {
+    unsigned progression;
+
+    (void)contexte;
+
+    if (taille_totale == 0 || octets_transferes >= taille_totale) {
+        progression = 100;
+    } else {
+        progression = (unsigned)(
+            (double)octets_transferes * 100.0 / (double)taille_totale);
+    }
+
+    fprintf(stderr, "\rProgression : %3u%%", progression);
+    if (progression == 100) {
+        fputc('\n', stderr);
+    }
+    fflush(stderr);
+}
