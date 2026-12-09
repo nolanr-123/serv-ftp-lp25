@@ -1,12 +1,19 @@
 #include "server.h"
 #include "../commun/opt.h"
+#include "../network/communication.h"
 
-#include <getopt.h>
 #include <errno.h>
-#include <stdbool.h>
+#include <fcntl.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
+
+#define REPONSE_OK 0
+#define REPONSE_ERREUR 1
+
 
 
 /* Affiche l'aide sur la ligne de commande. */
