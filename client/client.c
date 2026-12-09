@@ -136,8 +136,7 @@ resultat_options_client client_lire_options(int argc, char *argv[], configuratio
 static int client_lire_reponse(int socket_client) {
     paquet reponse;
 
-    if (communication_recevoir_paquet(socket_client, &reponse) != 0 ||
-        reponse.size != 1) {
+    if (communication_recevoir_paquet(socket_client, &reponse) != 0 || reponse.size != 1) {
         return -1;
     }
 
@@ -186,6 +185,7 @@ static const char *client_nom_fichier(const char *chemin) {
 
 
 static int client_envoyer_fichier(int socket_client, const char *chemin) {
+    
     paquet demande = {0};
     const char *nom;
     size_t longueur;
@@ -206,6 +206,7 @@ static int client_envoyer_fichier(int socket_client, const char *chemin) {
 
     nom = client_nom_fichier(chemin);
     longueur = strlen(nom);
+    
     if (longueur == 0 || longueur > NAME_MAX || longueur >= MAX_SIZE) {
         fprintf(stderr, "Nom de fichier trop long ou invalide.\n");
         return -1;
@@ -215,15 +216,12 @@ static int client_envoyer_fichier(int socket_client, const char *chemin) {
     memcpy(&demande.data[1], nom, longueur);
     demande.size = (uint16_t)(longueur + 1);
 
-    if (communication_envoyer_paquet(socket_client, &demande) != 0 ||
-        client_lire_reponse(socket_client) != 0) {
+    if (communication_envoyer_paquet(socket_client, &demande) != 0 || client_lire_reponse(socket_client) != 0) {
         fprintf(stderr, "Le serveur a refuse le fichier.\n");
         return -1;
     }
 
-    if (transfer_envoyer_chemin(
-            socket_client, chemin, transfert_brut,
-            client_afficher_progression, NULL) != 0) {
+    if (transfer_envoyer_chemin(socket_client, chemin, transfert_brut, client_afficher_progression, NULL) != 0) {
         fprintf(stderr, "Echec de l'envoi du fichier.\n");
         return -1;
     }
@@ -239,4 +237,44 @@ static int client_envoyer_fichier(int socket_client, const char *chemin) {
 
 
 
+
+
+int client_lancer(const configuration_client *configuration, const client_options *options) {
+    const char *mot_de_passe;
+    int socket_client;
+    int resultat;
+
+    if (configuration == NULL || options == NULL ||
+        configuration->hote == NULL || options->chemin_source == NULL ||
+        options->action != action_envoyer ||
+        options->mode_compression != transfert_brut) {
+            fprintf(stderr, "Seul l'envoi brut d'un fichier est disponible.\n");
+            return -1;
+    }
+
+    mot_de_passe = configuration->mot_de_passe;
+    if (mot_de_passe == NULL) {
+        mot_de_passe = getpass("Mot de passe : ");
+    }
+    if (mot_de_passe == NULL || mot_de_passe[0] == '\0') {
+        fprintf(stderr, "Mot de passe requis.\n");
+        return -1;
+    }
+
+    socket_client = communication_connecter_tcp(configuration->hote, configuration->port);
+    if (socket_client < 0) {
+        perror("Connexion au serveur");
+        return -1;
+    }
+
+    if (client_authentifier(socket_client, mot_de_passe) != 0) {
+        fprintf(stderr, "Authentification refusee.\n");
+        communication_fermer_socket(socket_client);
+        return -1;
+    }
+
+    resultat = client_envoyer_fichier(socket_client, options->chemin_source);
+    communication_fermer_socket(socket_client);
+    return resultat;
+}
 
