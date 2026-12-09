@@ -2,9 +2,10 @@
 
 ## Compilation (Linux)
 
-Cette version permet de compiler les exécutables et d'afficher leur aide.
-Les connexions réseau, l'interface interactive et les transferts ne sont pas
-implémentés; les commandes correspondantes signalent donc cette limite.
+Le serveur écoute sur `127.0.0.1`. Il authentifie le mot de passe puis reçoit
+un fichier dans son dossier racine (`ftp_root` par défaut). Le client envoie
+un fichier indiqué en ligne de commande. Les téléchargements, les répertoires
+et la compression ne sont pas disponibles.
 
 Depuis la racine du projet, compiler les deux exécutables:
 
@@ -18,4 +19,16 @@ Cela crée `client-bin` et `serveur-bin`. Afficher l'aide ou supprimer les exéc
 ./client-bin --help
 ./serveur-bin --help
 make clean
+```
+
+Lancer le serveur localement:
+
+```sh
+./serveur-bin --password MOT_DE_PASSE
+```
+
+Envoyer un fichier depuis la ligne de commande:
+
+```sh
+./client-bin --password=MOT_DE_PASSE --upload ./fichier.txt
 ```
