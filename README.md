@@ -13,22 +13,22 @@ Depuis la racine du projet, compiler les deux exécutables:
 make
 ```
 
-Cela crée `client-bin` et `serveur-bin`. Afficher l'aide ou supprimer les exécutables:
+Cela crée `client_app` et `serveur_app`. Afficher l'aide ou supprimer les exécutables:
 
 ```sh
-./client-bin --help
-./serveur-bin --help
+./client_app --help
+./serveur_app --help
 make clean
 ```
 
 Lancer le serveur localement:
 
 ```sh
-./serveur-bin --password MOT_DE_PASSE
+./serveur_app --password MOT_DE_PASSE
 ```
 
 Envoyer un fichier depuis la ligne de commande:
 
 ```sh
-./client-bin --password=MOT_DE_PASSE --upload ./fichier.txt
+./client_app --password=MOT_DE_PASSE --upload ./fichier.txt
 ```
