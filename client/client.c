@@ -32,6 +32,8 @@ void client_afficher_aide(const char *nom_programme) {
            nom_programme, CLIENT_PORT_PAR_DEFAUT);
 }
 
+
+
 static int definir_action(options_client *options, bool *action_fournie, action_client action, mode_compression mode) {
     if (*action_fournie) {
         return -1;
@@ -42,6 +44,8 @@ static int definir_action(options_client *options, bool *action_fournie, action_
     *action_fournie = true;
     return 0;
 }
+
+
 
 
 resultat_options_client client_lire_options(int argc, char *argv[], configuration_client *configuration, client_options *options) {
@@ -125,4 +129,40 @@ resultat_options_client client_lire_options(int argc, char *argv[], configuratio
 
     return options_client_ok;
 }
+
+
+
+
+static int client_lire_reponse(int socket_client) {
+    paquet reponse;
+
+    if (communication_recevoir_paquet(socket_client, &reponse) != 0 ||
+        reponse.size != 1) {
+        return -1;
+    }
+
+    return reponse.data[0] == REPONSE_OK ? 0 : -1;
+}
+
+
+
+static int client_authentifier(int socket_client, const char *mot_de_passe) {
+    paquet demande = {0};
+    size_t longueur = strlen(mot_de_passe);
+
+    if (longueur == 0 || longueur >= MAX_SIZE) {
+        return -1;
+    }
+
+    demande.data[0] = MDP;
+    memcpy(&demande.data[1], mot_de_passe, longueur);
+    demande.size = (uint16_t)(longueur + 1);
+
+    if (communication_envoyer_paquet(socket_client, &demande) != 0) {
+        return -1;
+    }
+
+    return client_lire_reponse(socket_client);
+}
+
 
