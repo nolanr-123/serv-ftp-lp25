@@ -181,3 +181,62 @@ static const char *client_nom_fichier(const char *chemin) {
 }
 
 
+
+
+
+
+static int client_envoyer_fichier(int socket_client, const char *chemin) {
+    paquet demande = {0};
+    const char *nom;
+    size_t longueur;
+    struct stat informations;
+
+    if (chemin == NULL || chemin[0] == '\0') {
+        fprintf(stderr, "Chemin du fichier manquant.\n");
+        return -1;
+    }
+    if (stat(chemin, &informations) != 0) {
+        perror("stat");
+        return -1;
+    }
+    if (!S_ISREG(informations.st_mode)) {
+        fprintf(stderr, "Seuls les fichiers sont pris en charge.\n");
+        return -1;
+    }
+
+    nom = client_nom_fichier(chemin);
+    longueur = strlen(nom);
+    if (longueur == 0 || longueur > NAME_MAX || longueur >= MAX_SIZE) {
+        fprintf(stderr, "Nom de fichier trop long ou invalide.\n");
+        return -1;
+    }
+
+    demande.data[0] = UPL;
+    memcpy(&demande.data[1], nom, longueur);
+    demande.size = (uint16_t)(longueur + 1);
+
+    if (communication_envoyer_paquet(socket_client, &demande) != 0 ||
+        client_lire_reponse(socket_client) != 0) {
+        fprintf(stderr, "Le serveur a refuse le fichier.\n");
+        return -1;
+    }
+
+    if (transfer_envoyer_chemin(
+            socket_client, chemin, transfert_brut,
+            client_afficher_progression, NULL) != 0) {
+        fprintf(stderr, "Echec de l'envoi du fichier.\n");
+        return -1;
+    }
+
+    if (client_lire_reponse(socket_client) != 0) {
+        fprintf(stderr, "Le serveur n'a pas confirme l'envoi.\n");
+        return -1;
+    }
+
+    printf("Fichier envoye : %s\n", nom);
+    return 0;
+}
+
+
+
+
