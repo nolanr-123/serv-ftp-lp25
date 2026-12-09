@@ -166,3 +166,18 @@ static int client_authentifier(int socket_client, const char *mot_de_passe) {
 }
 
 
+
+
+
+static const char *client_nom_fichier(const char *chemin) {
+    const char *nom = strrchr(chemin, '/');
+    const char *separateur_windows = strrchr(chemin, '\\');
+
+    if (separateur_windows != NULL && (nom == NULL || separateur_windows > nom)) {
+        nom = separateur_windows;
+    }
+
+    return nom == NULL ? chemin : nom + 1;
+}
+
+
