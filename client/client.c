@@ -44,119 +44,85 @@ static int definir_action(options_client *options, bool *action_fournie, action_
 }
 
 
-resultat_options_client client_lire_options(int argc, char *argv[], configuration_client *configuration, options_client *options) {
-    bool action_fournie = false;
+resultat_options_client client_lire_options(int argc, char *argv[], configuration_client *configuration, client_options *options) {
     int option;
 
     if (configuration == NULL || options == NULL) {
         return options_client_erreur;
     }
+
     configuration->hote = "127.0.0.1";
     configuration->port = CLIENT_PORT_PAR_DEFAUT;
     configuration->mot_de_passe = NULL;
-    options->action = action_interactif;
+    options->action = action_envoyer;
     options->chemin_source = NULL;
     options->chemins_distants = NULL;
     options->nombre_chemins_distants = 0;
     options->mode_compression = transfert_brut;
 
     optind = 1;
-    while ((option = getopt_long(argc, argv, "hs:P:p:f:uzdri",
-                                 client_options_longues, NULL)) != -1) {
+    while ((option = getopt_long(argc, argv, "hs:P:p::u:", options_client, NULL)) != -1) {
         switch (option) {
+
+
         case 'h':
             return options_client_aide;
+
+
         case 's':
-            if (optarg[0] == '\0') {
+            if (optarg == NULL || optarg[0] == '\0') {
                 return options_client_erreur;
             }
             configuration->hote = optarg;
             break;
+
+
         case 'P': {
             char *fin;
             unsigned long port;
 
-            if (optarg[0] < '0' || optarg[0] > '9') {
+            if (optarg == NULL || optarg[0] == '\0') {
                 return options_client_erreur;
             }
+
             errno = 0;
             port = strtoul(optarg, &fin, 10);
-            if (*optarg == '\0' || *fin != '\0' || errno != 0 || port == 0 || port > 65535) {
+            if (*fin != '\0' || errno != 0 || port == 0 || port > 65535) {
                 return options_client_erreur;
             }
             configuration->port = (uint16_t)port;
             break;
         }
+
+
         case 'p':
-            if (optarg[0] == '\0') {
+            if (optarg == NULL && optind < argc && argv[optind][0] != '-') {
+                optarg = argv[optind++];
+            }
+            if (optarg != NULL && optarg[0] == '\0') {
                 return options_client_erreur;
             }
             configuration->mot_de_passe = optarg;
             break;
-        case 'f':
-            if (optarg[0] == '\0') {
+
+
+        case 'u':
+            if (optarg == NULL || optarg[0] == '\0' || options->chemin_source != NULL) {
                 return options_client_erreur;
             }
             options->chemin_source = optarg;
             break;
-        case 'u':
-            if (definir_action(options, &action_fournie, action_envoyer, transfert_brut) != 0) {
-                return options_client_erreur;
-            }
-            break;
-        case 'z':
-            if (definir_action(options, &action_fournie, action_envoyer, transfert_compresse) != 0) {
-                return options_client_erreur;
-            }
-            break;
-        case 'd':
-            if (definir_action(options, &action_fournie, action_telecharger, transfert_brut) != 0) {
-                return options_client_erreur;
-            }
-            break;
-        case 'r':
-            if (definir_action(options, &action_fournie, action_supprimer, transfert_brut) != 0) {
-                return options_client_erreur;
-            }
-            break;
-        case 'i':
-            if (definir_action(options, &action_fournie, action_interactif, transfert_brut) != 0) {
-                return options_client_erreur;
-            }
-            break;
+
+
         default:
             return options_client_erreur;
         }
     }
 
-    if (!action_fournie) {
-        options->action = action_interactif;
-    }
-    if (options->action == action_telecharger ||
-        options->action == action_supprimer) {
-        options->chemins_distants = (const char *const *)&argv[optind];
-        options->nombre_chemins_distants = (size_t)(argc - optind);
-    } else if (optind != argc) {
+    if (optind != argc || options->chemin_source == NULL) {
         return options_client_erreur;
     }
-    if (options->action == action_envoyer &&
-        (options->chemin_source == NULL ||
-         options->chemin_source[0] == '\0')) {
-        return options_client_erreur;
-    }
-    if (options->action == action_telecharger &&
-        (options->chemin_source == NULL ||
-         options->chemin_source[0] == '\0' ||
-         options->nombre_chemins_distants == 0)) {
-        return options_client_erreur;
-    }
-    if (options->action == action_supprimer &&
-        options->nombre_chemins_distants == 0) {
-        return options_client_erreur;
-    }
-    if (configuration->mot_de_passe == NULL ||
-        configuration->mot_de_passe[0] == '\0') {
-        return options_client_erreur;
-    }
+
     return options_client_ok;
 }
+
