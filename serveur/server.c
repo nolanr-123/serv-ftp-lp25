@@ -16,6 +16,58 @@
 
 
 
+static int serveur_envoyer_reponse(int socket_client, uint8_t resultat) {
+    paquet reponse = {0};
+
+    reponse.data[0] = resultat;
+    reponse.size = 1;
+    return communication_envoyer_paquet(socket_client, &reponse);
+}
+
+
+
+
+static int serveur_ecrire_tout(int fichier, const uint8_t *donnees, size_t taille) {
+    size_t ecrits = 0;
+
+    while (ecrits < taille) {
+        ssize_t resultat = write(fichier, donnees + ecrits, taille - ecrits);
+        if (resultat < 0 && errno == EINTR) {
+            continue;
+        }
+        if (resultat <= 0) {
+            return -1;
+        }
+        ecrits += (size_t)resultat;
+    }
+    return 0;
+}
+
+
+
+static int serveur_extraire_nom(const paquet *demande, char *nom) {
+    size_t longueur;
+
+    if (demande->size < 2 || demande->data[0] != UPL) {
+        return -1;
+    }
+
+    longueur = demande->size - 1;
+    if (longueur > NAME_MAX || memchr(&demande->data[1], '\0', longueur) != NULL) {
+        return -1;
+    }
+
+    memcpy(nom, &demande->data[1], longueur);
+    nom[longueur] = '\0';
+    if (nom[0] == '\0' || strcmp(nom, ".") == 0 || strcmp(nom, "..") == 0 ||
+        strchr(nom, '/') != NULL || strchr(nom, '\\') != NULL) {
+        return -1;
+    }
+    return 0;
+}
+
+
+
 /* Affiche l'aide sur la ligne de commande. */
 void serveur_afficher_aide(const char *nom_programme) {
     printf("Usage: %s -p MOT_DE_PASSE [-r RACINE] [-P PORT] [-m]\n"
@@ -24,7 +76,7 @@ void serveur_afficher_aide(const char *nom_programme) {
            "  -p, --password   Mot de passe exige\n"
            "  -r, --root       Repertoire racine servi (defaut: ./ftp_root)\n"
            "  -m, --multi      Accepte plusieurs clients simultanement\n",
-           nom_programme, SERVER_PORT_PAR_DEFAUT);
+           nom_programme, (unsigned)SERVER_PORT_PAR_DEFAUT);
 }
 
 
@@ -99,4 +151,180 @@ resultat_options_serveur serveur_lire_options(int argc, char *argv[], configurat
     return options_serveur_ok;
 }
 
+
+
+int serveur_lancer(const configuration_serveur *configuration) {
+    int socket_serveur;
+    int repertoire;
+    int traitement_reussi;
+
+    if (configuration == NULL || configuration->port == 0 ||
+        configuration->mot_de_passe == NULL ||
+        configuration->repertoire_racine == NULL ||
+        configuration->repertoire_racine[0] == '\0') {
+        return -1;
+    }
+
+    if (mkdir(configuration->repertoire_racine, 0755) < 0 && errno != EEXIST) {
+        perror("mkdir repertoire");
+        return -1;
+    }
+
+    repertoire = open(configuration->repertoire_racine, O_RDONLY | O_DIRECTORY);
+    if (repertoire < 0) {
+        perror("open repertoire");
+        return -1;
+    }
+    close(repertoire);
+
+    socket_serveur = communication_ecouter_tcp(configuration->port, 5);
+    if (socket_serveur < 0) {
+        perror("ecoute TCP");
+        return -1;
+    }
+
+    printf("Serveur en ecoute sur 127.0.0.1:%u\n", (unsigned)configuration->port);
+    fflush(stdout);
+
+    do {
+        int socket_client;
+
+        do {
+            socket_client = communication_accepter_tcp(socket_serveur);
+        } while (socket_client < 0 && errno == EINTR);
+
+        if (socket_client < 0) {
+            perror("accept");
+            communication_fermer_socket(socket_serveur);
+            return -1;
+        }
+
+        traitement_reussi =
+            serveur_traiter_client(socket_client, configuration) == 0;
+        if (!traitement_reussi) {
+            fprintf(stderr, "Erreur lors du traitement du client.\n");
+        }
+        communication_fermer_socket(socket_client);
+    } while (configuration->mode == serveur_connexions_multiples ||
+             !traitement_reussi);
+
+    communication_fermer_socket(socket_serveur);
+    return 0;
+}
+
+
+
+
+int serveur_traiter_client(
+    int socket_client,
+    const configuration_serveur *configuration) {
+    paquet demande;
+    char nom_fichier[NAME_MAX + 1];
+    int repertoire = -1;
+    int fichier = -1;
+    int ecriture_reussie = 1;
+    int transfert_termine = 0;
+    int reception_reussie = 1;
+
+    if (socket_client < 0 || configuration == NULL) {
+        return -1;
+    }
+
+    if (serveur_authentifier_client(socket_client, configuration->mot_de_passe) != 0) {
+        return -1;
+    }
+    if (communication_recevoir_paquet(socket_client, &demande) != 0 ||
+        serveur_extraire_nom(&demande, nom_fichier) != 0) {
+        serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+        return -1;
+    }
+
+    if (mkdir(configuration->repertoire_racine, 0755) < 0 && errno != EEXIST) {
+        perror("mkdir");
+        serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+        return -1;
+    }
+    repertoire = open(configuration->repertoire_racine, O_RDONLY | O_DIRECTORY);
+    if (repertoire < 0) {
+        perror("open repertoire");
+        serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+        return -1;
+    }
+
+    fichier = openat(repertoire, nom_fichier,
+                     O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0644);
+    if (fichier < 0) {
+        perror("open fichier");
+        close(repertoire);
+        serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+        return -1;
+    }
+    if (serveur_envoyer_reponse(socket_client, REPONSE_OK) != 0) {
+        close(fichier);
+        unlinkat(repertoire, nom_fichier, 0);
+        close(repertoire);
+        return -1;
+    }
+
+    while (!transfert_termine && reception_reussie) {
+        if (communication_recevoir_paquet(socket_client, &demande) != 0) {
+            reception_reussie = 0;
+        } else if (demande.size == 0) {
+            transfert_termine = 1;
+        } else if (ecriture_reussie &&
+            serveur_ecrire_tout(fichier, demande.data, demande.size) != 0) {
+            perror("write");
+            ecriture_reussie = 0;
+        }
+    }
+
+    if (!transfert_termine || !reception_reussie) {
+        ecriture_reussie = 0;
+    }
+    if (close(fichier) != 0) {
+        perror("close fichier");
+        ecriture_reussie = 0;
+    }
+    if (!ecriture_reussie) {
+        unlinkat(repertoire, nom_fichier, 0);
+    }
+    close(repertoire);
+
+    if (serveur_envoyer_reponse(
+            socket_client,
+            ecriture_reussie ? REPONSE_OK : REPONSE_ERREUR) != 0) {
+        return -1;
+    }
+    return ecriture_reussie ? 0 : -1;
+}
+
+
+
+
+int serveur_authentifier_client(int socket_client,const char *mot_de_passe) {
+    paquet demande;
+    size_t longueur;
+    int authentifie;
+
+    if (socket_client < 0 || mot_de_passe == NULL) {
+        return -1;
+    }
+
+    longueur = strlen(mot_de_passe);
+    if (longueur == 0 || longueur >= MAX_SIZE ||
+        communication_recevoir_paquet(socket_client, &demande) != 0) {
+        return -1;
+    }
+
+    authentifie = demande.size == longueur + 1 &&
+        demande.data[0] == MDP &&
+        memcmp(&demande.data[1], mot_de_passe, longueur) == 0;
+
+    if (serveur_envoyer_reponse(
+            socket_client,
+            authentifie ? REPONSE_OK : REPONSE_ERREUR) != 0) {
+        return -1;
+    }
+    return authentifie ? 0 : -1;
+}
 
