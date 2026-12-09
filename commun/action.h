@@ -32,10 +32,3 @@ typedef struct {
 } paquet_action;
 
 #endif
-
-
-
-
-
-
-#endif
