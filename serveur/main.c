@@ -4,22 +4,23 @@
 #include <stdlib.h>
 
 int main(int argc, char *argv[]) {
-    configuration_serveur config;
-    resultat_options_serveur res =
-        serveur_lire_options(argc, argv, &config);
+    configuration_serveur configuration;
+    resultat_options_serveur resultat =
+        serveur_lire_options(argc, argv, &configuration);
 
-    if (res == options_serveur_aide) {
+    if (resultat == options_serveur_aide) {
         serveur_afficher_aide(argv[0]);
         return EXIT_SUCCESS;
     }
-    if (res == options_serveur_erreur) {
-        fprintf(stderr, "Erreur dans les options de la ligne de commande.\n");
+    if (resultat != options_serveur_ok) {
+        fprintf(stderr, "Options du serveur invalides.\n");
         serveur_afficher_aide(argv[0]);
         return EXIT_FAILURE;
     }
 
-    /* La boucle d'ecoute et le traitement des clients ne sont pas implementes. */
-    (void)config;
-    fprintf(stderr, "Le serveur est compile, mais le service FTP n'est pas encore implemente.\n");
+    if (serveur_lancer(&configuration) == 0) {
+        return EXIT_SUCCESS;
+    }
+    
     return EXIT_FAILURE;
 }
