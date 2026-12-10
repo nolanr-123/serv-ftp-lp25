@@ -1,154 +1,91 @@
-#include "client.h"
-#include "../commun/opt.h"
-
-#include <errno.h>
-#include <getopt.h>
-#include <stdbool.h>
 #include <stdio.h>
-#include <stdlib.h>
-#include <unistd.h>
+#include <getopt.h>
+#include <string.h>
+#include "client.h"
 
-/* Affiche l'aide sur la ligne de commande. */
-void client_afficher_aide(const char *nom_programme) {
-    printf("Usage: %s -s SERVEUR -p MOT_DE_PASSE [-P PORT] -f CHEMIN ACTION\n"
-           "  -h, --help       Affiche cette aide\n"
-           "  -s, --server     Adresse IP ou nom DNS (defaut: 127.0.0.1)\n"
-           "  -P, --port       Port TCP (defaut: %u)\n"
-           "  -p, --password   Mot de passe obligatoire\n"
-           "  -f, --source     Fichier/dossier source ou destination locale\n"
-           "  -u, --upload     Envoi brut de -f\n"
-           "  -z, --compress   Envoi compresse de -f\n"
-           "  -d, --download   Telecharge les chemins distants donnes apres les options\n"
-           "  -r, --remove     Supprime les chemins distants donnes apres les options\n"
-           "  -i, --interactive Lance le menu ncurses (mode par defaut)\n",
-           nom_programme, CLIENT_PORT_PAR_DEFAUT);
-}
+int main(int argc, char *argv[]) {
+	int opt = 0;
+	client_config configuration_client ={.server=NULL, .port=2121, .password=NULL, .source=NULL, .action=NO_ACTIONS};
 
-static int definir_action(options_client *options, bool *action_fournie, action_client action, mode_compression mode) {
-    if (*action_fournie) {
-        return -1;
-    }
+	while((opt = getopt_long(argc, argv, "hs:P:p::f:uzd:r:i", my_options, NULL)) != -1) {
+		switch (opt) {
+			case 'h':
+				printf("Le programme (client) est piloté par des options en ligne de commande.\n"
+                    "On attend au minimum :la spécification du mot de passe de connexion,\n"
+                    "le chemin du fichier ou dossier source (utilisé pour l'envoi ou le téléchargement),\n"
+                    "le mode de transfert (brut, téléchargement/suppression, compressé).\n\n"
+                    "Liste des options (client)\n "
+                    "\t-h, --help : affiche l'aide du programme ainsi que la syntaxe d'exécution.\n"
+                    "\t-s, --server : spécifie l'adresse (IP ou nom DNS) du serveur FTP auquel se connecter.\n"
+                    "\t-P, --port : spécifie le port TCP du serveur. En l'absence de cette option, un port par défaut est utilisé (ex. 2121).\n"
+                    "\t-p, --password : spécifie le mot de passe de connexion. S'il n'est pas fourni, il est demandé interactivement.\n"
+                    "\t-f, --source : spécifie le chemin du fichier ou dossier source (utilisé pour l'envoi ou comme destination de téléchargement).\n"
+                    "\t-u, --upload : envoie l'élément source vers le serveur\n"
+                    "\t-z, --compress : envoie l'élément source vers le serveur en le compressant au préalable.\n"
+                    "\t-d, --download : télécharge un ou plusieurs éléments depuis le serveur.\n"
+                    "\t-r, --remove : supprime un ou plusieurs éléments sur le serveur.\n"
+                    "\t-i, --interactive : lance l'interface interactive après connexion.\n"
+                );
+				break;
+				
+			case 's':
+				strcpy(configuration_client.server, optarg);
+				break;
+				
+			case 'P':
+				unsigned long port = strtoul(optarg);
+				
+				break;
+            case 'p':
+				/* Do something with 'p'*/
+				break;
+				
+			case 'f':
+				/* Do something with 'f'*/
+				break;
+				
+			case 'u':
+				if (configuration_client.action != NO_ACTIONS){
+					printf("usage %s : L'option -u , --upload ne peut pas être utilisée avec une autre option de mode\n", argv[0]);
+					break;
+				}
+				configuration_client.action = UPLOAD;
+				break;
+            case 'z':
+				if (configuration_client.action != NO_ACTIONS){
+					printf("usage %s : L'option -z , --compress ne peut pas être utilisée avec une autre option de mode\n", argv[0]);
+					break;
+				}
+				configuration_client.action = COMPRESS;
+				break;
+				
+			case 'd':
+				if (configuration_client.action != NO_ACTIONS){
+					printf("usage %s : L'option -d , --download ne peut pas être utilisée avec une autre option de mode\n", argv[0]);
+					break;
+				}
+				configuration_client.action = DOWNLOAD;
+				break;
+				
+			case 'r':
+				if (configuration_client.action != NO_ACTIONS){
+					printf("usage %s : L'option -r , --remove ne peut pas être utilisée avec une autre option de mode\n", argv[0]);
+					break;
+				}
+				configuration_client.action = REMOVE;
+				break;
+                
+            case 'i':
+				if (configuration_client.action != NO_ACTIONS){
+					printf("usage %s : L'option -i , --interactive ne peut pas être utilisée avec une autre option de mode\n<<", argv[0]);
+					break;
+				}
+				configuration_client.action = INTERACTIVE;
+			break;
+		}
+	}
 
-    options->action = action;
-    options->mode_compression = mode;
-    *action_fournie = true;
-    return 0;
-}
 
 
-resultat_options_client client_lire_options(int argc, char *argv[], configuration_client *configuration, options_client *options) {
-    bool action_fournie = false;
-    int option;
-
-    if (configuration == NULL || options == NULL) {
-        return options_client_erreur;
-    }
-    configuration->hote = "127.0.0.1";
-    configuration->port = CLIENT_PORT_PAR_DEFAUT;
-    configuration->mot_de_passe = NULL;
-    options->action = action_interactif;
-    options->chemin_source = NULL;
-    options->chemins_distants = NULL;
-    options->nombre_chemins_distants = 0;
-    options->mode_compression = transfert_brut;
-
-    optind = 1;
-    while ((option = getopt_long(argc, argv, "hs:P:p:f:uzdri",
-                                 client_options_longues, NULL)) != -1) {
-        switch (option) {
-        case 'h':
-            return options_client_aide;
-        case 's':
-            if (optarg[0] == '\0') {
-                return options_client_erreur;
-            }
-            configuration->hote = optarg;
-            break;
-        case 'P': {
-            char *fin;
-            unsigned long port;
-
-            if (optarg[0] < '0' || optarg[0] > '9') {
-                return options_client_erreur;
-            }
-            errno = 0;
-            port = strtoul(optarg, &fin, 10);
-            if (*optarg == '\0' || *fin != '\0' || errno != 0 || port == 0 || port > 65535) {
-                return options_client_erreur;
-            }
-            configuration->port = (uint16_t)port;
-            break;
-        }
-        case 'p':
-            if (optarg[0] == '\0') {
-                return options_client_erreur;
-            }
-            configuration->mot_de_passe = optarg;
-            break;
-        case 'f':
-            if (optarg[0] == '\0') {
-                return options_client_erreur;
-            }
-            options->chemin_source = optarg;
-            break;
-        case 'u':
-            if (definir_action(options, &action_fournie, action_envoyer, transfert_brut) != 0) {
-                return options_client_erreur;
-            }
-            break;
-        case 'z':
-            if (definir_action(options, &action_fournie, action_envoyer, transfert_compresse) != 0) {
-                return options_client_erreur;
-            }
-            break;
-        case 'd':
-            if (definir_action(options, &action_fournie, action_telecharger, transfert_brut) != 0) {
-                return options_client_erreur;
-            }
-            break;
-        case 'r':
-            if (definir_action(options, &action_fournie, action_supprimer, transfert_brut) != 0) {
-                return options_client_erreur;
-            }
-            break;
-        case 'i':
-            if (definir_action(options, &action_fournie, action_interactif, transfert_brut) != 0) {
-                return options_client_erreur;
-            }
-            break;
-        default:
-            return options_client_erreur;
-        }
-    }
-
-    if (!action_fournie) {
-        options->action = action_interactif;
-    }
-    if (options->action == action_telecharger ||
-        options->action == action_supprimer) {
-        options->chemins_distants = (const char *const *)&argv[optind];
-        options->nombre_chemins_distants = (size_t)(argc - optind);
-    } else if (optind != argc) {
-        return options_client_erreur;
-    }
-    if (options->action == action_envoyer &&
-        (options->chemin_source == NULL ||
-         options->chemin_source[0] == '\0')) {
-        return options_client_erreur;
-    }
-    if (options->action == action_telecharger &&
-        (options->chemin_source == NULL ||
-         options->chemin_source[0] == '\0' ||
-         options->nombre_chemins_distants == 0)) {
-        return options_client_erreur;
-    }
-    if (options->action == action_supprimer &&
-        options->nombre_chemins_distants == 0) {
-        return options_client_erreur;
-    }
-    if (configuration->mot_de_passe == NULL ||
-        configuration->mot_de_passe[0] == '\0') {
-        return options_client_erreur;
-    }
-    return options_client_ok;
+	return 0;
 }
