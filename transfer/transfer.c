@@ -1,5 +1,5 @@
 #include "transfer.h"
-#include "../network/communication.h"
+#include "../commun/communication.h"
 
 #include <stdio.h>
 #include <sys/stat.h>
@@ -38,7 +38,7 @@ int transfer_envoyer_chemin(
 
     while ((lus = fread(bloc.data, 1, TRANSFER_TAILLE_BLOC, fichier)) > 0) {
         bloc.size = (uint16_t)lus;
-        if (communication_envoyer_paquet(socket, &bloc) != 0) {
+        if (envoyer_paquet(socket, &bloc) != 0) {
             fclose(fichier);
             return -1;
         }
@@ -58,5 +58,5 @@ int transfer_envoyer_chemin(
     fclose(fichier);
 
     bloc.size = 0;
-    return communication_envoyer_paquet(socket, &bloc);
+    return envoyer_paquet(socket, &bloc);
 }

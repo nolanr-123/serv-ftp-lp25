@@ -1,6 +1,6 @@
 #include "server.h"
 #include "../commun/opt.h"
-#include "../network/communication.h"
+#include "../commun/communication.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -21,7 +21,7 @@ static int serveur_envoyer_reponse(int socket_client, uint8_t resultat) {
 
     reponse.data[0] = resultat;
     reponse.size = 1;
-    return communication_envoyer_paquet(socket_client, &reponse);
+    return envoyer_paquet(socket_client, &reponse);
 }
 
 
@@ -177,7 +177,7 @@ int serveur_lancer(const configuration_serveur *configuration) {
     }
     close(repertoire);
 
-    socket_serveur = communication_ecouter_tcp(configuration->port, 5);
+    socket_serveur = ecouter_tcp(configuration->port, 5);
     if (socket_serveur < 0) {
         perror("ecoute TCP");
         return -1;
@@ -190,12 +190,12 @@ int serveur_lancer(const configuration_serveur *configuration) {
         int socket_client;
 
         do {
-            socket_client = communication_accepter_tcp(socket_serveur);
+            socket_client = accepter_tcp(socket_serveur);
         } while (socket_client < 0 && errno == EINTR);
 
         if (socket_client < 0) {
             perror("accept");
-            communication_fermer_socket(socket_serveur);
+            fermer_socket(socket_serveur);
             return -1;
         }
 
@@ -204,11 +204,11 @@ int serveur_lancer(const configuration_serveur *configuration) {
         if (!traitement_reussi) {
             fprintf(stderr, "Erreur lors du traitement du client.\n");
         }
-        communication_fermer_socket(socket_client);
+        fermer_socket(socket_client);
     } while (configuration->mode == serveur_connexions_multiples ||
              !traitement_reussi);
 
-    communication_fermer_socket(socket_serveur);
+    fermer_socket(socket_serveur);
     return 0;
 }
 
@@ -233,7 +233,7 @@ int serveur_traiter_client(
     if (serveur_authentifier_client(socket_client, configuration->mot_de_passe) != 0) {
         return -1;
     }
-    if (communication_recevoir_paquet(socket_client, &demande) != 0 ||
+    if (recevoir_paquet(socket_client, &demande) != 0 ||
         serveur_extraire_nom(&demande, nom_fichier) != 0) {
         serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
         return -1;
@@ -267,7 +267,7 @@ int serveur_traiter_client(
     }
 
     while (!transfert_termine && reception_reussie) {
-        if (communication_recevoir_paquet(socket_client, &demande) != 0) {
+        if (recevoir_paquet(socket_client, &demande) != 0) {
             reception_reussie = 0;
         } else if (demande.size == 0) {
             transfert_termine = 1;

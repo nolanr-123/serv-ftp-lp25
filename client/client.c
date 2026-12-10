@@ -3,7 +3,7 @@
 #include "client.h"
 #include "../commun/action.h"
 #include "../commun/opt.h"
-#include "../network/communication.h"
+#include "../commun/communication.h"
 #include "../transfer/transfer.h"
 
 #include <errno.h>
@@ -122,7 +122,7 @@ resultat_options_client client_lire_options(int argc, char *argv[], configuratio
 static int client_lire_reponse(int socket_client) {
     paquet reponse;
 
-    if (communication_recevoir_paquet(socket_client, &reponse) != 0 || reponse.size != 1) {
+    if (recevoir_paquet(socket_client, &reponse) != 0 || reponse.size != 1) {
         return -1;
     }
 
@@ -146,7 +146,7 @@ static int client_authentifier(int socket_client, const char *mot_de_passe) {
     memcpy(&demande.data[1], mot_de_passe, longueur);
     demande.size = (uint16_t)(longueur + 1);
 
-    if (communication_envoyer_paquet(socket_client, &demande) != 0) {
+    if (envoyer_paquet(socket_client, &demande) != 0) {
         return -1;
     }
 
@@ -205,7 +205,7 @@ static int client_envoyer_fichier(int socket_client, const char *chemin) {
     memcpy(&demande.data[1], nom, longueur);
     demande.size = (uint16_t)(longueur + 1);
 
-    if (communication_envoyer_paquet(socket_client, &demande) != 0 || client_lire_reponse(socket_client) != 0) {
+    if (envoyer_paquet(socket_client, &demande) != 0 || client_lire_reponse(socket_client) != 0) {
         fprintf(stderr, "Le serveur a refuse le fichier.\n");
         return -1;
     }
@@ -250,7 +250,7 @@ int client_lancer(const configuration_client *configuration, const client_option
         return -1;
     }
 
-    socket_client = communication_connecter_tcp(configuration->hote, configuration->port);
+    socket_client = connecter_tcp(configuration->hote, configuration->port);
     if (socket_client < 0) {
         perror("Connexion au serveur");
         return -1;
@@ -258,12 +258,12 @@ int client_lancer(const configuration_client *configuration, const client_option
 
     if (client_authentifier(socket_client, mot_de_passe) != 0) {
         fprintf(stderr, "Authentification refusee.\n");
-        communication_fermer_socket(socket_client);
+        fermer_socket(socket_client);
         return -1;
     }
 
     resultat = client_envoyer_fichier(socket_client, options->chemin_source);
-    communication_fermer_socket(socket_client);
+    fermer_socket(socket_client);
     return resultat;
 }
 
