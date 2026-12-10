@@ -3,13 +3,13 @@
 #include <stdint.h>
 #include <arpa/inet.h>
 
-#define MAX_SIZE 1024
+#define MAX_SIZE_PAQUET 1024
 
 //Pas utilisé pour l'instant
 
 typedef struct{
     uint16_t size;
-    uint8_t data[MAX_SIZE];
+    uint8_t data[MAX_SIZE_PAQUET];
 }paquet;
 //cest les fraction de fichiers 
 
