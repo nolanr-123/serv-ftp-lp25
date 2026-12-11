@@ -60,7 +60,7 @@ int main(){
     box(win, 0, 0);
     wattroff(win, COLOR_PAIR(1)); // Activer la paire de couleurs
 
-    WINDOW *win_form = derwin(win, hauteur-20, largeur-20, 15, 5);
+    WINDOW *win_form = derwin(win, 7, largeur-20, 15, 5);
     if (!win_form) printf("Erreur de creation fenetre form");
     box(win_form, 0, 0);
 
@@ -73,17 +73,34 @@ int main(){
                      "    \\|__|        \\|__|  \\|__|           \\|_______|\\|__|      \\|_______|\\_________\\ ",
                      "                                                                       \\|_________| "};
 
+    char *subtitle[] = {"    _ _     _____ ___    _   _  _ ___ ___ ___ ___ _____   ___  ___   ___ ___ ___ _  _ ___ ___ ___  ___     _ _   ",
+                        "  _| | |_  |_   _| _ \\  /_\\ | \\| / __| __| __| _ \\_   _| |   \\| __| | __|_ _/ __| || |_ _| __| _ \\/ __|  _| | |_ ",
+                        " |_  .  _|   | | |   / / _ \\| .` \\__ \\ _|| _||   / | |   | |) | _|  | _| | | (__| __ || || _||   /\\__ \\ |_  .  _|",
+                        " |_     _|   |_| |_|_\\/_/ \\_\\_|\\_|___/_| |___|_|_\\ |_|   |___/|___| |_| |___\\___|_||_|___|___|_|_\\|___/ |_     _|",
+                        "   |_|_|                                                                                                  |_|_|  ",};
+    
+    char *message[] = {"   ___  ___  ____________  _____  _______________    __________    _____________   ___  ______",
+                       "  / _ \\/ _ \\/ __/ __/ __/ / __/ |/ /_  __/ __/ _ \\  /_  __/ __ \\  / __/_  __/ _ | / _ \\/_  __/",
+                       " / ___/ , _/ _/_\\ \\_\\ \\  / _//    / / / / _// , _/   / / / /_/ / _\\ \\  / / / __ |/ , _/ / /   ",
+                       "/_/  /_/|_/___/___/___/ /___/_/|_/ /_/ /___/_/|_|   /_/  \\____/ /___/ /_/ /_/ |_/_/|_| /_/    "};    
+
     wattron(win, COLOR_PAIR(1)); // Activer la paire de couleurs
     for (int i = 1; i<=8; i++){
-        mvwprintw(win, i, (largeur/2) - (strlen(title[i-1])/2), title[i-1]);
+        mvwprintw(win, i, (largeur - (strlen(title[i-1])))/2, title[i-1]);
     }
     wattroff(win, COLOR_PAIR(1)); // Desactiver la paire de couleurs
     wattron(win, COLOR_PAIR(2)); // Activer la paire de couleurs
-    mvwprintw(win, 10, (largeur/2) - (strlen("# TRANSFERT DE FICHIERS #")/2), "# TRANSFERT DE FICHIERS #");
+    for (int i = 1; i<=5; i++){
+        mvwprintw(win, 9 + i, (largeur - strlen(subtitle[i-1]))/2, subtitle[i-1]);
+    }
+    for (int i = 4; i>=1; i--){
+        mvwprintw(win, hauteur -i-2 , (largeur - strlen(message[4-i]))/2, message[4-i]);
+    }
     wattroff(win, COLOR_PAIR(2)); // Desactiver la paire de couleurs
     
     FIELD *fields[5];
     FORM *form;
+    wattron(win_form, COLOR_PAIR(3)); // Activer la paire de couleurs
 
     fields[0] = new_field(1, 20, 0, 17, 0, 0);
     fields[1] = new_field(1, 6, 1, 17, 0, 0);
@@ -104,6 +121,7 @@ int main(){
     form = new_form(fields);
     set_form_win(form, win_form);
     WINDOW *win_subform = derwin(win_form, hauteur-22, largeur-22, 1, 1);
+    box(win_subform, 0, 0);
     set_form_sub(form, win_subform);
     post_form(form);
 
