@@ -26,28 +26,26 @@ int main(){
     init_pair(1, COLOR_MAGENTA, COLOR_BLACK); //texte violet, fond noir
     init_pair(2, COLOR_YELLOW, COLOR_BLACK); //texte jaune, fond noir
     init_pair(3, COLOR_CYAN, COLOR_BLACK); //texte cyan, fond noir
+    init_pair(4, COLOR_GREEN, COLOR_BLACK);
 
     /*Dimensions de la fenêtre*/
-    int hauteur;
-    if (LINES <= 30){
-        hauteur = LINES - 2;
+    if (LINES < 26 || COLS < 120){
+        printf("Veuillez redimmensionner le terminal (min.120*28)");
+        return -1;
     }
-    else if ((LINES > 30) && (LINES <= 30)){
-        hauteur = 30;
+    int hauteur, largeur;
+    if (LINES <= 45){
+        hauteur = 26;
     }
     else{
-        hauteur = 30 + LINES/10;
+        hauteur = 26 + LINES/10;
     }
 
-    int largeur;
-    if (COLS <= 130){
-        largeur = COLS - 5;
-    }
-    else if ((COLS > 130) && (COLS <= 180)){
-        largeur = 130;
+    if (COLS <= 140){
+        largeur = 120;
     }
     else{
-        largeur = 130 + COLS/5;
+        largeur = 120 + COLS/5;
     }
 
     /*Position de la fenêtre*/
@@ -56,16 +54,22 @@ int main(){
 
     /*Creation de la fenêtre*/
     WINDOW *win = newwin(hauteur, largeur, win_y, win_x);
-    wattron(win, COLOR_PAIR(1)); // Activer la paire de couleurs
+    if (!win){
+        printf("Erreur de creation fenetre");
+        return -1;
+    };
+    wattron(win, COLOR_PAIR(1) | A_BOLD); // Activer la paire de couleurs
     box(win, 0, 0);
-    wattroff(win, COLOR_PAIR(1)); // Activer la paire de couleurs
+    wattroff(win, COLOR_PAIR(1) | A_BOLD); // Activer la paire de couleurs
 
-    WINDOW *win_form = derwin(win, 7, largeur-20, 15, 5);
-    if (!win_form) printf("Erreur de creation fenetre form");
-    box(win_form, 0, 0);
+    WINDOW *win_form = derwin(win, 6, largeur-20, 15, 10);
+    if (!win_form){
+        printf("Erreur de creation fenetre form");
+        return -1;
+    };
 
     char *title[] = {" ________ _________  ________        ___       ________    _______  ________       ",     
-                     " |\\   ____\\\\___   ___\\\\   __  \\      |\\  \\     |\\   __  \\  /  ___  \\|\\   ____\\      ",
+                     "|\\   ____\\\\___   ___\\\\   __  \\      |\\  \\     |\\   __  \\  /  ___  \\|\\   ____\\      ",
                      "\\ \\  \\__/\\|___ \\  \\_\\ \\  \\|\\  \\     \\ \\  \\    \\ \\  \\|\\  \\/__/|_/  /\\ \\  \\___|_     ",
                      " \\ \\   __\\    \\ \\  \\ \\ \\   ____\\     \\ \\  \\    \\ \\   ____\\__|//  / /\\ \\_____  \\    ",
                      "  \\ \\  \\_|     \\ \\  \\ \\ \\  \\___|      \\ \\  \\____\\ \\  \\___|   /  /_/__\\|____|\\  \\   ",
@@ -83,29 +87,33 @@ int main(){
                        "  / _ \\/ _ \\/ __/ __/ __/ / __/ |/ /_  __/ __/ _ \\  /_  __/ __ \\  / __/_  __/ _ | / _ \\/_  __/",
                        " / ___/ , _/ _/_\\ \\_\\ \\  / _//    / / / / _// , _/   / / / /_/ / _\\ \\  / / / __ |/ , _/ / /   ",
                        "/_/  /_/|_/___/___/___/ /___/_/|_/ /_/ /___/_/|_|   /_/  \\____/ /___/ /_/ /_/ |_/_/|_| /_/    "};    
-
-    wattron(win, COLOR_PAIR(1)); // Activer la paire de couleurs
+    
+    wattron(win, COLOR_PAIR(2) | A_BOLD); // Activer la paire de couleurs
     for (int i = 1; i<=8; i++){
         mvwprintw(win, i, (largeur - (strlen(title[i-1])))/2, title[i-1]);
     }
-    wattroff(win, COLOR_PAIR(1)); // Desactiver la paire de couleurs
-    wattron(win, COLOR_PAIR(2)); // Activer la paire de couleurs
+    wattron(win, A_BOLD);
     for (int i = 1; i<=5; i++){
         mvwprintw(win, 9 + i, (largeur - strlen(subtitle[i-1]))/2, subtitle[i-1]);
     }
-    for (int i = 4; i>=1; i--){
-        mvwprintw(win, hauteur -i-2 , (largeur - strlen(message[4-i]))/2, message[4-i]);
-    }
     wattroff(win, COLOR_PAIR(2)); // Desactiver la paire de couleurs
+
+    wattron(win, COLOR_PAIR(1) |A_BOLD); // Activer la paire de couleurs
+    for (int i = 4; i>=1; i--){
+        mvwprintw(win, hauteur -i -1, (largeur - strlen(message[4-i]))/2, message[4-i]);
+    }
+    wattroff(win, COLOR_PAIR(1) | A_BOLD); // Desactiver la paire de couleurs
+    
     
     FIELD *fields[5];
     FORM *form;
     wattron(win_form, COLOR_PAIR(3)); // Activer la paire de couleurs
+    int form_x = getmaxx(win_form);
 
-    fields[0] = new_field(1, 20, 0, 17, 0, 0);
-    fields[1] = new_field(1, 6, 1, 17, 0, 0);
-    fields[2] = new_field(1, 20, 2, 17, 0, 0);
-    fields[3] = new_field(1, 20, 3, 17, 0, 0);
+    fields[0] = new_field(1, 20, 0, form_x /2, 0, 0);
+    fields[1] = new_field(1, 6, 1, form_x /2, 0, 0);
+    fields[2] = new_field(1, 20, 2, form_x /2, 0, 0);
+    fields[3] = new_field(1, 20, 3, form_x /2, 0, 0);
     fields[4] = NULL;
 
     set_field_opts(fields[0], O_VISIBLE | O_ACTIVE | O_PUBLIC | O_EDIT);
@@ -113,24 +121,27 @@ int main(){
 	set_field_opts(fields[2], O_VISIBLE | O_ACTIVE | O_PUBLIC | O_EDIT);
 	set_field_opts(fields[3], O_VISIBLE | O_ACTIVE | O_EDIT);
 
-    set_field_back(fields[0], A_REVERSE);
-    set_field_back(fields[1], A_REVERSE);
-    set_field_back(fields[2], A_REVERSE);
-    set_field_back(fields[3], A_REVERSE);
+    set_field_fore(fields[0], COLOR_PAIR(3));
+    set_field_fore(fields[1], COLOR_PAIR(3));
+    set_field_fore(fields[2], COLOR_PAIR(3));
+    set_field_fore(fields[3], COLOR_PAIR(3));
+    set_field_back(fields[0], A_UNDERLINE);
+    set_field_back(fields[1], A_UNDERLINE);
+    set_field_back(fields[2], A_UNDERLINE);
+    set_field_back(fields[3], A_UNDERLINE);
 
     form = new_form(fields);
     set_form_win(form, win_form);
-    WINDOW *win_subform = derwin(win_form, hauteur-22, largeur-22, 1, 1);
-    box(win_subform, 0, 0);
+    WINDOW *win_subform = derwin(win_form, 4, largeur-22, 1, 1);
     set_form_sub(form, win_subform);
     post_form(form);
 
-    wattron(win_form, COLOR_PAIR(3)); // Activer la paire de couleurs
-    mvwprintw(win_form, 1, 1, "SERVEUR : ");
-    mvwprintw(win_form, 2, 1, "PORT : ");
-    mvwprintw(win_form, 3, 1, "SOURCE : ");
-    mvwprintw(win_form, 4, 1, "MOT DE PASSE : ");
-    wattroff(win_form, COLOR_PAIR(3)); // Desactiver la paire de couleurs
+    wattron(win_form, COLOR_PAIR(3) | A_BOLD); // Activer la paire de couleurs
+    mvwprintw(win_form, 1, (form_x/2 - strlen("SERVEUR        : ")-1) , "SERVEUR        : ");
+    mvwprintw(win_form, 2, (form_x/2 - strlen("PORT           : ")-1) , "PORT           : ");
+    mvwprintw(win_form, 3, (form_x/2 - strlen("SOURCE         : ")-1), "SOURCE         : ");
+    mvwprintw(win_form, 4, (form_x/2 - strlen("MOT DE PASSE   : ")-1), "MOT DE PASSE   : ");
+    wattroff(win_form, COLOR_PAIR(3) | A_BOLD); // Desactiver la paire de couleurs
 
     refresh();
     wrefresh(win);
@@ -181,7 +192,16 @@ int main(){
     wrefresh(win);
     wrefresh(win_form);
 
-    getch(); //attend que une touche soit pressee
+    unpost_form(form);
+	free_form(form);
+	free_field(fields[0]);
+	free_field(fields[1]);
+	free_field(fields[2]);
+	free_field(fields[3]);
+	delwin(win_subform);
+	delwin(win_form);
+    delwin(win);
+    getch();
     endwin(); //restaure les paramètres du terminal
 
     return 0;
