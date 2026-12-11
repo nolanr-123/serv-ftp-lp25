@@ -9,12 +9,61 @@ gcc -o ui.exe ui.c -IC:/msys64/ucrt64/include/ncurses -lformw -lncursesw
 ./ui.exe 
 */
 
+void menu_driver(FORM *form, WINDOW *win_form){
+    int ch;
+
+    while((ch = getch()) != 'x'){
+        switch (ch){
+            /*case KEY_ENTER:
+                // Or the current field buffer won't be sync with what is displayed
+                form_driver(form, REQ_VALIDATION);
+
+                for (int i = 0; fields[i]; i++) {
+                    printw("%s", field_buffer(fields[i], 0));
+                }
+                break;*/
+            case KEY_UP: 
+                form_driver(form, REQ_PREV_FIELD);
+			    form_driver(form, REQ_END_LINE);
+                break;
+            case KEY_DOWN: 
+                form_driver(form, REQ_NEXT_FIELD);
+			    form_driver(form, REQ_END_LINE);
+                break;
+            case KEY_LEFT: 
+                form_driver(form, REQ_PREV_CHAR);
+                break;
+            case KEY_RIGHT:
+                form_driver(form, REQ_NEXT_CHAR);
+                break;
+            // Delete the char before cursor
+            case KEY_BACKSPACE:
+            case 127:
+                form_driver(form, REQ_DEL_PREV);
+                break;
+            // Delete the char under the cursor
+            case KEY_DC:
+                form_driver(form, REQ_DEL_CHAR);
+                break;
+            default:
+                form_driver(form,ch);
+                break;
+        }
+        wrefresh(win_form);
+    }
+}
+
 int main(){
     initscr(); //initialise ncurses
     cbreak(); //desactive le buffering de ligne
     noecho(); // empeche l'affichage des touches tappées
     start_color(); // Active la gestion des couleurs
     keypad(stdscr, TRUE);
+
+    char server[256]; // Adresse du serveur FTP
+    uint16_t port;    // Port du serveur FTP
+    char password[256]; // Mot de passe de connexion
+    char source[1024];
 
     if (!has_colors()){
         endwin();
@@ -147,47 +196,8 @@ int main(){
     wrefresh(win);
     wrefresh(win_form);
                                                                 
-    int ch;
-
-    while((ch = getch()) != 'x'){
-        switch (ch){
-            /*case KEY_ENTER:
-                // Or the current field buffer won't be sync with what is displayed
-                form_driver(form, REQ_VALIDATION);
-
-                for (int i = 0; fields[i]; i++) {
-                    printw("%s", field_buffer(fields[i], 0));
-                }
-                break;*/
-            case KEY_UP: 
-                form_driver(form, REQ_PREV_FIELD);
-			    form_driver(form, REQ_END_LINE);
-                break;
-            case KEY_DOWN: 
-                form_driver(form, REQ_NEXT_FIELD);
-			    form_driver(form, REQ_END_LINE);
-                break;
-            case KEY_LEFT: 
-                form_driver(form, REQ_PREV_CHAR);
-                break;
-            case KEY_RIGHT:
-                form_driver(form, REQ_NEXT_CHAR);
-                break;
-            // Delete the char before cursor
-            case KEY_BACKSPACE:
-            case 127:
-                form_driver(form, REQ_DEL_PREV);
-                break;
-            // Delete the char under the cursor
-            case KEY_DC:
-                form_driver(form, REQ_DEL_CHAR);
-                break;
-            default:
-                form_driver(form,ch);
-                break;
-        }
-        wrefresh(win_form);
-    }
+    menu_driver(form, win_form);
+    
     refresh();
     wrefresh(win);
     wrefresh(win_form);

@@ -1,0 +1,181 @@
+#include <stdio.h>
+#include <ncurses.h>
+#include <string.h>
+
+/*
+Pour compiler :
+gcc -o main_ui.exe main_ui.c -IC:/msys64/ucrt64/include/ncurses -lncursesw                                                                                                                     
+./main_ui.exe 
+*/
+
+void main_driver(){
+    int ch;
+
+    while((ch = getch()) != 'x'){
+        switch (ch){
+            case KEY_UP: 
+                break;
+            case KEY_DOWN: 
+                break;
+            case KEY_LEFT: 
+                break;
+            case KEY_RIGHT:
+                break;
+            default:
+                break;
+        }
+        refresh();
+    }
+}
+
+int main(){
+    initscr(); //initialise ncurses
+    cbreak(); //desactive le buffering de ligne
+    noecho(); // empeche l'affichage des touches tappées
+    start_color(); // Active la gestion des couleurs
+    keypad(stdscr, TRUE);
+
+    if (!has_colors()){
+        endwin();
+        printf("Votre terminal ne prends pas en charge les couleurs\n");
+        return -1;
+    }
+
+    // Initialistation des couleurs
+    init_pair(1, COLOR_MAGENTA, COLOR_BLACK); //texte violet, fond noir
+    init_pair(2, COLOR_YELLOW, COLOR_BLACK); //texte jaune, fond noir
+    init_pair(3, COLOR_CYAN, COLOR_BLACK); //texte cyan, fond noir
+    init_pair(4, COLOR_GREEN, COLOR_BLACK);
+
+    /*Dimensions de la fenêtre*/
+    if (LINES < 26 || COLS < 120){
+        printf("Veuillez redimmensionner le terminal (min.120*28)");
+        return -1;
+    }
+    int hauteur, largeur;
+    if (LINES <= 45){
+        hauteur = 26;
+    }
+    else{
+        hauteur = 26 + LINES/10;
+    }
+
+    if (COLS <= 140){
+        largeur = 120;
+    }
+    else{
+        largeur = 120 + COLS/5;
+    }
+
+    /*Position de la fenêtre*/
+    int win_y = (LINES - hauteur) / 2;
+    int win_x = (COLS - largeur) / 2;
+
+    /*Creation de la fenêtre*/
+    WINDOW *win = newwin(hauteur, largeur, win_y, win_x);
+    if (!win){
+        printf("Erreur de creation fenetre");
+        return -1;
+    };
+    wattron(win, COLOR_PAIR(1) | A_BOLD); // Activer la paire de couleurs
+    box(win, 0, 0);
+    wattroff(win, COLOR_PAIR(1) | A_BOLD); // Activer la paire de couleurs
+
+    WINDOW *win_local = derwin(win, hauteur - 12, largeur/2 - 4, 5, 2);
+    if (!win_local){
+        printf("Erreur de creation fenetre local");
+        return -1;
+    };
+    wattron(win_local, COLOR_PAIR(3) | A_BOLD); // Activer la paire de couleurs
+    box(win_local, 0, 0);
+    wattroff(win_local, COLOR_PAIR(3) | A_BOLD);
+
+    WINDOW *win_server = derwin(win, hauteur - 12, largeur/2 - 4, 5, largeur / 2 + 2);
+    if (!win_server){
+        printf("Erreur de creation fenetre server");
+        return -1;
+    };
+    wattron(win_server, COLOR_PAIR(2) | A_BOLD); // Activer la paire de couleurs
+    box(win_server, 0, 0);
+    wattroff(win_server, COLOR_PAIR(2) | A_BOLD);
+
+    
+    char *localhost_title[] = {"   __   ____  ________   __   __ ______  __________",
+                               "  / /  / __ \\/ ___/ _ | / /  / // / __ \\/ __/_  __/",
+                               " / /__/ /_/ / /__/ __ |/ /__/ _  / /_/ /\\ \\  / /   ",
+                               "/____/\\____/\\___/_/ |_/____/_//_/\\____/___/ /_/    "};
+    
+    char *server_title[] = {"   ___________ _   _________ ",
+                            "  / __/ __/ _ \\ | / / __/ _ \\",
+                            " _\\ \\/ _// , _/ |/ / _// , _/",
+                            "/___/___/_/|_||___/___/_/|_| "};
+    
+    wattron(win, COLOR_PAIR(3) | A_BOLD); // Activer la paire de couleurs
+    for (int i = 1; i<=4; i++){
+        mvwprintw(win, i, 3, localhost_title[i-1]);
+    }
+    wattroff(win, COLOR_PAIR(3) | A_BOLD);
+    wattron(win, COLOR_PAIR(2) | A_BOLD); // Activer la paire de couleurs
+    for (int i = 1; i<=4; i++){
+        mvwprintw(win, i, (largeur - (strlen(server_title[i-1])) - 3), server_title[i-1]);
+    }
+    wattroff(win, COLOR_PAIR(2) | A_BOLD);
+
+    refresh();
+    wrefresh(win);
+
+    char *localfiles[3] = {"[D] src/", "[F] test.txt", "[F] rapport.pdf"};
+    int highlight = 0;
+    char *selected[] = {};
+
+    int ch;
+    int y,x;
+
+    while((ch = getch()) != 'x'){
+        for (int i = 0; i<3; i++){
+            if (i == highlight) wattron(win_local, A_REVERSE);
+            wattron(win_local, COLOR_PAIR(3));
+            mvwprintw(win_local, i+2, 2, localfiles[i]);
+            wattroff(win_local, A_REVERSE | COLOR_PAIR(3));
+        }
+
+        switch (ch){
+            case KEY_UP: 
+                highlight--;
+                if (highlight == -1) highlight = 2;
+                break;
+            case KEY_DOWN: 
+                highlight++;
+                if (highlight == 3) highlight = 0;
+                break;
+            case KEY_LEFT: 
+                break;
+            case KEY_RIGHT:
+                break;
+            case ' ':
+                getyx(win_local, y, x);
+                if (PAIR_NUMBER(mvwinch(win_local, y, x) & A_COLOR) == 4) {
+                    wattron(win_local, COLOR_PAIR(3));
+                    mvwprintw(win_local, y, x, localfiles[highlight]);
+                    wattroff(win_local, COLOR_PAIR(3));
+                }
+                else {
+                wattron(win_local, COLOR_PAIR(4));
+                mvwprintw(win_local, y, x, localfiles[highlight]);
+                wattroff(win_local, COLOR_PAIR(4));
+                }
+                break;
+            default:
+                break;
+        }
+        wrefresh(win_local);
+        refresh();
+    }
+
+    getch();
+    delwin(win_local);
+    delwin(win);
+    endwin(); //restaure les paramètres du terminal
+
+    return 0;
+}
