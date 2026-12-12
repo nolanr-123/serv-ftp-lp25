@@ -54,7 +54,7 @@ static int recevoir_paquet(int sock,paquet *packet){
     uint16_t size_packet;
     if(recevoir_tout(sock,(uint8_t*)&size_packet,2)<0){return -1;};
     packet->size = ntohs(size_packet); //ntohs permet de convertir un uint16 réseau en uint16 lisible sur la machine
-    if((packet->size)> MAX_SIZE){return -1;}
+    if((packet->size)> MAX_SIZE_PAQUET){return -1;}
     int nb_recu = recevoir_tout(sock,packet->data,size_packet);
     return nb_recu;
 }
