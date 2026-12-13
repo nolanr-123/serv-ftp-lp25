@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <ncurses.h>
+#include <stdlib.h>
 #include <string.h>
 
 /*
@@ -124,20 +125,13 @@ int main(){
     refresh();
     wrefresh(win);
 
-    char *localfiles[3] = {"[D] src/", "[F] test.txt", "[F] rapport.pdf"};
+    char *localfiles[3][2] = {{"[D] src/", "3"}, {"[F] test.txt", "3"}, {"[F] rapport.pdf", "3"}};
     int highlight = 0;
-    char *selected[] = {};
 
     int ch;
     int y,x;
 
     while((ch = getch()) != 'x'){
-        for (int i = 0; i<3; i++){
-            if (i == highlight) wattron(win_local, A_REVERSE);
-            wattron(win_local, COLOR_PAIR(3));
-            mvwprintw(win_local, i+2, 2, localfiles[i]);
-            wattroff(win_local, A_REVERSE | COLOR_PAIR(3));
-        }
 
         switch (ch){
             case KEY_UP: 
@@ -153,20 +147,28 @@ int main(){
             case KEY_RIGHT:
                 break;
             case ' ':
-                getyx(win_local, y, x);
-                if (PAIR_NUMBER(mvwinch(win_local, y, x) & A_COLOR) == 4) {
+                if (strcmp(localfiles[highlight][1], "4") == 0) {
                     wattron(win_local, COLOR_PAIR(3));
-                    mvwprintw(win_local, y, x, localfiles[highlight]);
+                    localfiles[highlight][1] = "3";
+                    mvwprintw(win_local, highlight + 2, 2, localfiles[highlight][0]);
                     wattroff(win_local, COLOR_PAIR(3));
                 }
                 else {
                 wattron(win_local, COLOR_PAIR(4));
-                mvwprintw(win_local, y, x, localfiles[highlight]);
+                localfiles[highlight][1] = "4";
+                mvwprintw(win_local, highlight + 2, 2, localfiles[highlight][0]);
                 wattroff(win_local, COLOR_PAIR(4));
                 }
                 break;
             default:
                 break;
+        }
+        for (int i = 0; i<3; i++){
+            if (i == highlight) wattron(win_local, A_REVERSE);
+            wattron(win_local, COLOR_PAIR(atoi(localfiles[i][1])));
+            mvwprintw(win_local, i+2, 2, localfiles[i][0]);
+            wattroff(win_local, A_REVERSE | COLOR_PAIR(atoi(localfiles[i][1])));
+
         }
         wrefresh(win_local);
         refresh();
