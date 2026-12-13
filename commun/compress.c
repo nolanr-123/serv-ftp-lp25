@@ -95,42 +95,57 @@ int compress_file_and_send(char *path,int sock){//le chemin du fichier a compres
     }
 
     unsigned char *buffer = malloc(FILE_FRACTION_SIZE);
-    unsigned char *compress_buffer = malloc(FILE_FRACTION_SIZE + (FILE_FRACTION_SIZE/MAX_SIZE_PAQUET+2)); //dans le pire des cas de compression -> pour ne pas avoir de buffer overflow
+    unsigned char *compress_buffer = malloc(FILE_FRACTION_SIZE + (FILE_FRACTION_SIZE/LEN_MAX_GROUPE+2)); //dans le pire des cas de compression -> pour ne pas avoir de buffer overflow
     if(buffer == NULL || compress_buffer == NULL){
         free(buffer);
         free(compress_buffer);
+        fclose(f);
         return -1;
     }
 
     paquet packet;
 
     size_t nb_lu;
-    while((nb_lu = fread(buffer,1,FILE_FRACTION_SIZE,f) > 0)){
+    while((nb_lu = fread(buffer,1,FILE_FRACTION_SIZE,f)) > 0){
         size_t size_compress_buffer = compress(buffer,nb_lu,compress_buffer);
 
-        uint16_t n = 0;
+        size_t n = 0;
         size_t taille_a_envoyer;
         while(n < size_compress_buffer){
             taille_a_envoyer = 1024;
             if(n+1024 > size_compress_buffer){
                 taille_a_envoyer = size_compress_buffer - n;
             }
-
             packet.size = taille_a_envoyer;
-            for(int i = 0; i<n+taille_a_envoyer;i++){
-                packet.data[i] = compress_buffer[n+i];
-            }
+            memcpy(packet.data,compress_buffer + n,taille_a_envoyer);
 
-            if(envoyer_paquet(sock,&packet) == -1){
+            if(envoyer_paquet(sock,&packet) < 0){
                 free(buffer);
                 free(compress_buffer);
+                fclose(f);
                 return -1;
             }
             n += taille_a_envoyer;
         }
+        packet.size = 0;
+        if(envoyer_paquet(sock,&packet) < 0){
+            free(buffer);
+            free(compress_buffer);
+            fclose(f);
+            return -1;
+        }
     }
+    packet.size = 0;
+    if(envoyer_paquet(sock,&packet) < 0){
+        free(buffer);
+        free(compress_buffer);
+        fclose(f);
+        return -1;
+    }
+    
     free(buffer);
     free(compress_buffer);
+    fclose(f);
 
     return 0;
 }
@@ -147,6 +162,9 @@ long decompress(const unsigned char *input, size_t size_of_input,unsigned char *
 
         if(debut_bloc & 0x80){
             size_t length = debut_bloc & 0x7F;
+            if(input_pos + 2 > size_of_input){
+                return -1;
+            }
             size_t distance = ((size_t)input[input_pos] << 8) | input[input_pos + 1];
             input_pos += 2;
 
@@ -163,6 +181,9 @@ long decompress(const unsigned char *input, size_t size_of_input,unsigned char *
             }
         }else{
             size_t count = (size_t)debut_bloc + 1;
+            if(input_pos + count > size_of_input){
+                return -1;
+            }
             if (output_pos + count > output_capacity) {
                 return -1;
             }
@@ -190,7 +211,6 @@ int receiv_and_decompress_file(int sock,char *path) {
     FILE *f = fopen(path, "wb");
     if (f == NULL) {
         perror("fopen");
-        fclose(f);
         free(compress_recu);
         free(decompress_buffer);
         return -1;
@@ -240,5 +260,8 @@ int receiv_and_decompress_file(int sock,char *path) {
             return -1;
         }
     }
+    fclose(f);
+    free(compress_recu);
+    free(decompress_buffer);
     return 0;
 }
