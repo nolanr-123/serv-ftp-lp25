@@ -110,6 +110,9 @@ int main(){
                             "  / __/ __/ _ \\ | / / __/ _ \\",
                             " _\\ \\/ _// , _/ |/ / _// , _/",
                             "/___/___/_/|_||___/___/_/|_| "};
+
+    char *instructions[] = {"[FLECHES] bouger [ENTREE] ouvrir [ESPACE] choisir [TAB] changer de joueur",
+                             "[U] envoyer [Z] envoyer compresse [D] telecharger [R] supprimer [Q] quitter"};
     
     wattron(win, COLOR_PAIR(3) | A_BOLD); // Activer la paire de couleurs
     for (int i = 1; i<=4; i++){
@@ -122,59 +125,116 @@ int main(){
     }
     wattroff(win, COLOR_PAIR(2) | A_BOLD);
 
+    wattron(win, COLOR_PAIR(1) | A_BOLD); // Activer la paire de couleurs
+    for (int i = 1; i<=2; i++){
+        mvwprintw(win, hauteur + i - 6,  ((largeur - (strlen(instructions[i-1]))) /2), instructions[i-1]);
+    }
+    wattroff(win, COLOR_PAIR(1) | A_BOLD);
+
     refresh();
     wrefresh(win);
-
+    int taille_localfiles = 3;
     char *localfiles[3][2] = {{"[D] src/", "3"}, {"[F] test.txt", "3"}, {"[F] rapport.pdf", "3"}};
+
+    int taille_serverfiles = 3;
+    char *serverfiles[3][2] = {{"[D] ..", "2"}, {"[F] note.txt", "2"}, {"[F] image.jpg", "2"}};
+
+    int active_window = 0;
+
     int highlight = 0;
 
-    int ch;
-    int y,x;
+    
+    for (int i = 0; i < taille_localfiles; i++){
+        if (i == highlight) wattron(win_local, A_REVERSE);
+        wattron(win_local, COLOR_PAIR(atoi(localfiles[i][1])));
+        mvwprintw(win_local, i+2, 3, localfiles[i][0]);
+        wattroff(win_local, A_REVERSE | COLOR_PAIR(atoi(localfiles[i][1])));
+    }
+    for (int i = 0; i < taille_serverfiles; i++){
+        wattron(win_server, COLOR_PAIR(atoi(serverfiles[i][1])));
+        mvwprintw(win_server, i+2, 3, serverfiles[i][0]);
+        wattroff(win_server, COLOR_PAIR(atoi(serverfiles[i][1])));
+    }
+    
+    wrefresh(win);
+    wrefresh(win_local);
+    wrefresh(win_server);
+    refresh();
 
-    while((ch = getch()) != 'x'){
+    int ch;
+
+    while((ch = getch()) != 'q'){
 
         switch (ch){
             case KEY_UP: 
                 highlight--;
-                if (highlight == -1) highlight = 2;
+                if (highlight == -1) highlight = taille_localfiles - 1;
                 break;
             case KEY_DOWN: 
                 highlight++;
                 if (highlight == 3) highlight = 0;
                 break;
-            case KEY_LEFT: 
-                break;
-            case KEY_RIGHT:
+            case '\t':
+                if (active_window == 1){
+                    active_window--;
+                }
+                else{
+                    active_window++;
+                }
+                highlight = 0;
                 break;
             case ' ':
-                if (strcmp(localfiles[highlight][1], "4") == 0) {
-                    wattron(win_local, COLOR_PAIR(3));
-                    localfiles[highlight][1] = "3";
-                    mvwprintw(win_local, highlight + 2, 2, localfiles[highlight][0]);
-                    wattroff(win_local, COLOR_PAIR(3));
+                if (active_window == 0){
+                    if (strcmp(localfiles[highlight][1], "4") == 0) {
+                        wattron(win_local, COLOR_PAIR(3));
+                        localfiles[highlight][1] = "3";
+                        mvwprintw(win_local, highlight + 2, 3, localfiles[highlight][0]);
+                        wattroff(win_local, COLOR_PAIR(3));
+                    }
+                    else {
+                        wattron(win_local, COLOR_PAIR(4));
+                        localfiles[highlight][1] = "4";
+                        mvwprintw(win_local, highlight + 2, 3, localfiles[highlight][0]);
+                        wattroff(win_local, COLOR_PAIR(4));
+                    }
                 }
-                else {
-                wattron(win_local, COLOR_PAIR(4));
-                localfiles[highlight][1] = "4";
-                mvwprintw(win_local, highlight + 2, 2, localfiles[highlight][0]);
-                wattroff(win_local, COLOR_PAIR(4));
+                else if (active_window == 1){
+                    if (strcmp(serverfiles[highlight][1], "4") == 0) {
+                        wattron(win_local, COLOR_PAIR(2));
+                        serverfiles[highlight][1] = "2";
+                        mvwprintw(win_server, highlight + 2, 3, serverfiles[highlight][0]);
+                        wattroff(win_local, COLOR_PAIR(2));
+                    }
+                    else {
+                        wattron(win_local, COLOR_PAIR(4));
+                        serverfiles[highlight][1] = "4";
+                        mvwprintw(win_server, highlight + 2, 3, serverfiles[highlight][0]);
+                        wattroff(win_local, COLOR_PAIR(4));
+                    }
                 }
                 break;
             default:
                 break;
         }
         for (int i = 0; i<3; i++){
-            if (i == highlight) wattron(win_local, A_REVERSE);
+            if ((i == highlight) && (active_window == 0)) wattron(win_local, A_REVERSE);
             wattron(win_local, COLOR_PAIR(atoi(localfiles[i][1])));
-            mvwprintw(win_local, i+2, 2, localfiles[i][0]);
+            mvwprintw(win_local, i+2, 3, localfiles[i][0]);
             wattroff(win_local, A_REVERSE | COLOR_PAIR(atoi(localfiles[i][1])));
 
         }
+        for (int i = 0; i < taille_serverfiles; i++){
+            if ((i == highlight) && (active_window == 1)) wattron(win_server, A_REVERSE);
+            wattron(win_server, COLOR_PAIR(atoi(serverfiles[i][1])));
+            mvwprintw(win_server, i+2, 3, serverfiles[i][0]);
+            wattroff(win_server, A_REVERSE | COLOR_PAIR(atoi(serverfiles[i][1])));
+        }
         wrefresh(win_local);
+        wrefresh(win_server);
         refresh();
     }
 
-    getch();
+    delwin(win_server);
     delwin(win_local);
     delwin(win);
     endwin(); //restaure les paramètres du terminal
