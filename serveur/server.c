@@ -1,6 +1,7 @@
 #include "server.h"
 #include "../commun/opt.h"
 #include "../commun/communication.h"
+#include "../transfer/transfer.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -45,10 +46,14 @@ static int serveur_ecrire_tout(int fichier, const uint8_t *donnees, size_t taill
 
 
 
-static int serveur_extraire_nom(const paquet *demande, char *nom) {
+static int serveur_extraire_nom(
+    const paquet *demande,
+    enum_action action_attendue,
+    char *nom) {
     size_t longueur;
 
-    if (demande->size < 2 || demande->data[0] != UPL) {
+    if (demande == NULL || nom == NULL ||
+        demande->size < 2 || demande->data[0] != action_attendue) {
         return -1;
     }
 
@@ -63,6 +68,123 @@ static int serveur_extraire_nom(const paquet *demande, char *nom) {
         strchr(nom, '/') != NULL || strchr(nom, '\\') != NULL) {
         return -1;
     }
+    return 0;
+}
+
+
+
+static int serveur_lire_tout(int fichier,uint8_t *donnees,size_t taille) {
+    
+    size_t lus = 0;
+
+    while (lus < taille) {
+        ssize_t resultat = read(fichier, donnees + lus, taille - lus);
+        if (resultat < 0 && errno == EINTR) {
+            continue;
+        }
+        if (resultat <= 0) {
+            return -1;
+        }
+        lus += (size_t)resultat;
+    }
+    return 0;
+}
+
+
+
+static int serveur_envoyer_taille(int socket_client, uint64_t taille) {
+    paquet reponse = {0};
+    unsigned int index;
+
+    reponse.size = 8;
+    for (index = 0; index < 8; ++index) {
+        reponse.data[7 - index] = (uint8_t)((taille >> (index * 8)) & 0xff);
+    }
+    return envoyer_paquet(socket_client, &reponse);
+}
+
+
+
+static int serveur_telecharger(int socket_client, const configuration_serveur *configuration, const char *nom_fichier) {
+    int repertoire = -1;
+    int fichier = -1;
+    struct stat informations;
+    uint64_t taille_restante;
+    paquet bloc = {0};
+
+    if (mkdir(configuration->repertoire_racine, 0755) < 0 && errno != EEXIST) {
+        perror("mkdir");
+        return -1;
+    }
+
+    repertoire = open( configuration->repertoire_racine, O_RDONLY | O_DIRECTORY);
+    if (repertoire < 0) {
+        perror("open repertoire");
+        return -1;
+    }
+
+    fichier = openat(repertoire, nom_fichier, O_RDONLY | O_NOFOLLOW);
+    if (fichier < 0) {
+        perror("open fichier");
+        close(repertoire);
+        serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+        return -1;
+    }
+
+    if (fstat(fichier, &informations) != 0) {
+        perror("stat fichier");
+        close(fichier);
+        close(repertoire);
+        serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+        return -1;
+    }
+    if (!S_ISREG(informations.st_mode)) {
+        fprintf(stderr, "Le chemin demande n'est pas un fichier.\n");
+        close(fichier);
+        close(repertoire);
+        serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+        return -1;
+    }
+
+    taille_restante = (uint64_t)informations.st_size;
+
+    if (serveur_envoyer_reponse(socket_client, REPONSE_OK) != 0 || serveur_envoyer_taille(socket_client, taille_restante) != 0) {
+        close(fichier);
+        close(repertoire);
+        return -1;
+    }
+
+    while (taille_restante > 0) {
+        size_t taille_bloc = taille_restante < TRANSFER_TAILLE_BLOC
+            ? (size_t)taille_restante
+            : TRANSFER_TAILLE_BLOC;
+
+        if (serveur_lire_tout(fichier, bloc.data, taille_bloc) != 0) {
+            perror("read");
+            close(fichier);
+            close(repertoire);
+            return -1;
+        }
+
+        bloc.size = (uint16_t)taille_bloc;
+        if (envoyer_paquet(socket_client, &bloc) != 0) {
+            close(fichier);
+            close(repertoire);
+            return -1;
+        }
+
+        taille_restante -= taille_bloc;
+    }
+
+    bloc.size = 0;
+    if (envoyer_paquet(socket_client, &bloc) != 0) {
+        close(fichier);
+        close(repertoire);
+        return -1;
+    }
+
+    close(fichier);
+    close(repertoire);
     return 0;
 }
 
@@ -160,7 +282,7 @@ int serveur_lancer(const configuration_serveur *configuration) {
 
     if (configuration == NULL || configuration->port == 0 ||
         configuration->mot_de_passe == NULL ||
-        configuration->repertoire_racine == NULL ||
+        configuration->repertoire_racine == NULL || 
         configuration->repertoire_racine[0] == '\0') {
         return -1;
     }
@@ -183,7 +305,7 @@ int serveur_lancer(const configuration_serveur *configuration) {
         return -1;
     }
 
-    printf("Serveur en ecoute sur 127.0.0.1:%u\n", (unsigned)configuration->port);
+    printf("Serveur en ecoute sur le port %u\n", (unsigned)configuration->port);
     fflush(stdout);
 
     do {
@@ -205,8 +327,7 @@ int serveur_lancer(const configuration_serveur *configuration) {
             fprintf(stderr, "Erreur lors du traitement du client.\n");
         }
         fermer_socket(socket_client);
-    } while (configuration->mode == serveur_connexions_multiples ||
-             !traitement_reussi);
+    } while (configuration->mode == serveur_connexions_multiples);
 
     fermer_socket(socket_serveur);
     return 0;
@@ -233,8 +354,29 @@ int serveur_traiter_client(
     if (serveur_authentifier_client(socket_client, configuration->mot_de_passe) != 0) {
         return -1;
     }
-    if (recevoir_paquet(socket_client, &demande) != 0 ||
-        serveur_extraire_nom(&demande, nom_fichier) != 0) {
+    if (recevoir_paquet(socket_client, &demande) != 0) {
+        serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+        return -1;
+    }
+
+    if (demande.size >= 2 && demande.data[0] == DL) {
+        if (serveur_extraire_nom(
+                &demande,
+                DL,
+                nom_fichier) != 0) {
+            serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+            return -1;
+        }
+        return serveur_telecharger(
+            socket_client,
+            configuration,
+            nom_fichier);
+    }
+
+    if (serveur_extraire_nom(
+            &demande,
+            UPL,
+            nom_fichier) != 0) {
         serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
         return -1;
     }
@@ -311,8 +453,8 @@ int serveur_authentifier_client(int socket_client,const char *mot_de_passe) {
     }
 
     longueur = strlen(mot_de_passe);
-    if (longueur == 0 || longueur >= MAX_SIZE ||
-        communication_recevoir_paquet(socket_client, &demande) != 0) {
+    if (longueur == 0 || longueur >= MAX_SIZE_PAQUET ||
+        recevoir_paquet(socket_client, &demande) != 0) {
         return -1;
     }
 

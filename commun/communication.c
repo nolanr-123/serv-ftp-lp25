@@ -11,7 +11,7 @@
 #include "communication.h"
 
 
-static int envoyer_tout(int sock,uint8_t *buf,size_t n) {
+int envoyer_tout(int sock,uint8_t *buf,size_t n) {
     const uint8_t *p = buf;
     int nb_env = 0;
     while (n) {
@@ -24,7 +24,7 @@ static int envoyer_tout(int sock,uint8_t *buf,size_t n) {
     return nb_env;
 }
 
-static int envoyer_paquet(int sock, paquet *packet){
+int envoyer_paquet(int sock, paquet *packet){
     uint16_t size_packet = htons(packet->size);
     if(envoyer_tout(sock,(uint8_t*)&size_packet,2) < 0){return -1;}
     if(packet->size > 0){
@@ -36,7 +36,7 @@ static int envoyer_paquet(int sock, paquet *packet){
 }
 
 
-static int recevoir_tout(int sock,uint8_t *buffer,size_t n) {
+int recevoir_tout(int sock,uint8_t *buffer,size_t n) {
     uint8_t *p = buffer;
     int nb_recu = 0;
     while (n > 0) {
@@ -50,12 +50,12 @@ static int recevoir_tout(int sock,uint8_t *buffer,size_t n) {
 }
 
 
-static int recevoir_paquet(int sock,paquet *packet){
+int recevoir_paquet(int sock,paquet *packet){
     uint16_t size_packet;
     if(recevoir_tout(sock,(uint8_t*)&size_packet,2)<0){return -1;};
     packet->size = ntohs(size_packet); //ntohs permet de convertir un uint16 réseau en uint16 lisible sur la machine
     if((packet->size)> MAX_SIZE_PAQUET){return -1;}
-    int nb_recu = recevoir_tout(sock,packet->data,size_packet);
+    int nb_recu = recevoir_tout(sock, packet->data, packet->size);
     return nb_recu;
 }
 int connecter_tcp(const char *hote, uint16_t port) {
@@ -132,7 +132,7 @@ int ecouter_tcp(uint16_t port, int backlog) {
     }
 
     adresse.sin_family = AF_INET;
-    adresse.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    adresse.sin_addr.s_addr = htonl(INADDR_ANY);
     adresse.sin_port = htons(port);
 
     if (bind(socket_serveur, (struct sockaddr *)&adresse,

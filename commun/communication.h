@@ -1,7 +1,10 @@
-#ifndef communication.h
+#ifndef COMMUN_COMMUNICATION_H
+#define COMMUN_COMMUNICATION_H
+
 #include <sys/socket.h>
 #include <stdint.h>
 #include <arpa/inet.h>
+#include <stddef.h>
 
 #define MAX_SIZE_PAQUET 1024
 
@@ -13,10 +16,10 @@ typedef struct{
 }paquet;
 //cest les fraction de fichiers 
 
-static int envoyer_tout(int sock,uint8_t *buf,size_t n);
-static int envoyer_paquet(int sock, paquet *packet);
-static int recevoir_tout(int sock,uint8_t *buffer,size_t n);
-static int recevoir_paquet(int sock,paquet *packet);
+int envoyer_tout(int sock, uint8_t *buf, size_t n);
+int envoyer_paquet(int sock, paquet *packet);
+int recevoir_tout(int sock, uint8_t *buffer, size_t n);
+int recevoir_paquet(int sock, paquet *packet);
 int connecter_tcp(const char *hote, uint16_t port);
 int ecouter_tcp(uint16_t port, int backlog);
 int accepter_tcp(int socket_serveur);

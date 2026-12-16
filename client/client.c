@@ -138,7 +138,7 @@ static int client_authentifier(int socket_client, const char *mot_de_passe) {
     paquet demande = {0};
     size_t longueur = strlen(mot_de_passe);
 
-    if (longueur == 0 || longueur >= MAX_SIZE) {
+    if (longueur == 0 || longueur >= MAX_SIZE_PAQUET) {
         return -1;
     }
 
@@ -196,7 +196,7 @@ static int client_envoyer_fichier(int socket_client, const char *chemin) {
     nom = client_nom_fichier(chemin);
     longueur = strlen(nom);
     
-    if (longueur == 0 || longueur > NAME_MAX || longueur >= MAX_SIZE) {
+    if (longueur == 0 || longueur > NAME_MAX || longueur >= MAX_SIZE_PAQUET) {
         fprintf(stderr, "Nom de fichier trop long ou invalide.\n");
         return -1;
     }

@@ -18,9 +18,8 @@ int main(int argc, char *argv[]) {
         return EXIT_FAILURE;
     }
 
-    if (serveur_lancer(&configuration) == 0) {
-        return EXIT_SUCCESS;
+    if (serveur_lancer(&configuration) != 0) {
+        return EXIT_FAILURE;
     }
-    
-    return EXIT_FAILURE;
+    return EXIT_SUCCESS;
 }
