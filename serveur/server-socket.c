@@ -6,7 +6,7 @@
 #define MSG_LEN 1024
 
 
-int main(int argc , char *argv[]) {
+int main(int argc , char *argv[]){
 	int socket_desc , client_sock ;
 	struct sockaddr_in server , client;
 	

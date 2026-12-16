@@ -11,7 +11,7 @@
 
 #define MIN_LEN_OCCUR 4 //nb occurence minimum pour que la compresion soit rentable
 #define NB_OCCUR_MAX 255 // nb max qui peux etre écrit avec un octet (en 1 octet on peut max écrire 255 fois l'octet X dans un bloc)
-#define FILE_FRACTION_SIZE 65535
+#define FILE_FRACTION_SIZE COMPRESS_TAILLE_FRACTION
 #define LEN_MAX_GROUPE 127 
 /*
 127 car on monopolise le 1er bit du premier octet d'un grp pour dire si c'est un grp d'octet brut ou d'un patern
@@ -87,7 +87,7 @@ size_t compress(unsigned char *input,size_t size_of_input,unsigned char *output)
     return output_pos;
 }
 
-int compress_file_and_send(char *path,int sock){//le chemin du fichier a compresser et a qui l'envoyer
+int compress_file_and_send(const char *path,int sock){//le chemin du fichier a compresser et a qui l'envoyer
     FILE *f = fopen(path,"rb");
     if(!f){
         perror("fopen");
@@ -134,6 +134,13 @@ int compress_file_and_send(char *path,int sock){//le chemin du fichier a compres
             fclose(f);
             return -1;
         }
+    }
+    if (ferror(f)) {
+        perror("fread");
+        free(buffer);
+        free(compress_buffer);
+        fclose(f);
+        return -1;
     }
     packet.size = 0;
     if(envoyer_paquet(sock,&packet) < 0){

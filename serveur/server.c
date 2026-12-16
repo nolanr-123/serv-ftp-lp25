@@ -1,4 +1,5 @@
 #include "server.h"
+#include "../commun/compress.h"
 #include "../commun/opt.h"
 #include "../commun/communication.h"
 #include "../transfer/transfer.h"
@@ -47,6 +48,72 @@ static int serveur_ecrire_tout(int fichier, const uint8_t *donnees, size_t taill
 
 
 
+static int serveur_recevoir_compresse(int socket_client, int fichier) {
+    uint8_t *bloc_compresse = malloc(COMPRESS_TAILLE_BLOC_MAX);
+    uint8_t *bloc_decompresse = malloc(COMPRESS_TAILLE_FRACTION);
+    paquet paquet_recu;
+    int resultat = -1;
+
+    if (bloc_compresse == NULL || bloc_decompresse == NULL) {
+        perror("malloc");
+        free(bloc_compresse);
+        free(bloc_decompresse);
+        return -1;
+    }
+
+    while (1) {
+        size_t taille_compressee = 0;
+
+        while (1) {
+            if (recevoir_paquet(socket_client, &paquet_recu) != 0) {
+                goto terminer;
+            }
+            if (paquet_recu.size == 0) {
+                break;
+            }
+            if (paquet_recu.size >
+                COMPRESS_TAILLE_BLOC_MAX - taille_compressee) {
+                fprintf(stderr, "Bloc compresse trop volumineux.\n");
+                goto terminer;
+            }
+
+            memcpy(
+                bloc_compresse + taille_compressee,
+                paquet_recu.data,
+                paquet_recu.size);
+            taille_compressee += paquet_recu.size;
+        }
+
+        if (taille_compressee == 0) {
+            resultat = 0;
+            break;
+        }
+
+        {
+            long taille_decompressee = decompress(
+                bloc_compresse,
+                taille_compressee,
+                bloc_decompresse,
+                COMPRESS_TAILLE_FRACTION);
+            if (taille_decompressee < 0 ||
+                serveur_ecrire_tout(
+                    fichier,
+                    bloc_decompresse,
+                    (size_t)taille_decompressee) != 0) {
+                fprintf(stderr, "Bloc compresse invalide ou ecriture impossible.\n");
+                goto terminer;
+            }
+        }
+    }
+
+terminer:
+    free(bloc_compresse);
+    free(bloc_decompresse);
+    return resultat;
+}
+
+
+
 static int serveur_extraire_nom(
     const paquet *demande,
     enum_action action_attendue,
@@ -91,7 +158,7 @@ static int serveur_lire_tout(int fichier,uint8_t *donnees,size_t taille) {
     return 0;
 }
 
-
+/************************************  SUPPRIMER UN FICHIER OU UN DOSSIER ****************************************************************/
 
 static int serveur_supprimer_repertoire(int repertoire_parent, const char *nom) {
     int repertoire;
@@ -199,6 +266,9 @@ static int serveur_supprimer(int socket_client, const configuration_serveur *con
 
 
 
+
+
+
 static int serveur_envoyer_taille(int socket_client, uint64_t taille) {
     paquet reponse = {0};
     unsigned int index;
@@ -210,6 +280,12 @@ static int serveur_envoyer_taille(int socket_client, uint64_t taille) {
     return envoyer_paquet(socket_client, &reponse);
 }
 
+
+
+
+
+
+/******************************************* TELECHARGER UN FICHIER ****************************************************************/
 
 
 static int serveur_telecharger(int socket_client, const configuration_serveur *configuration, const char *nom_fichier) {
@@ -294,6 +370,15 @@ static int serveur_telecharger(int socket_client, const configuration_serveur *c
 }
 
 
+
+
+
+
+
+
+
+
+/******************************************* OTIONS SERVEUR *******************************************/
 
 /* Affiche l'aide sur la ligne de commande. */
 void serveur_afficher_aide(const char *nom_programme) {
@@ -380,6 +465,12 @@ resultat_options_serveur serveur_lire_options(int argc, char *argv[], configurat
 
 
 
+
+
+
+
+/****************************** LANCEMENT ET GESTION DES CLIENTS ***********************************************/
+
 int serveur_lancer(const configuration_serveur *configuration) {
     int socket_serveur;
     int repertoire;
@@ -451,6 +542,7 @@ int serveur_traiter_client(
     int ecriture_reussie = 1;
     int transfert_termine = 0;
     int reception_reussie = 1;
+    int transfert_compresse = 0;
 
     if (socket_client < 0 || configuration == NULL) {
         return -1;
@@ -486,7 +578,13 @@ int serveur_traiter_client(
         return serveur_supprimer(socket_client, configuration, nom_fichier);
     }
 
-    if (serveur_extraire_nom(&demande, UPL, nom_fichier) != 0) {
+    if (demande.size >= 2 && demande.data[0] == UPL_COMP) {
+        transfert_compresse = 1;
+        if (serveur_extraire_nom(&demande, UPL_COMP, nom_fichier) != 0) {
+            serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+            return -1;
+        }
+    } else if (serveur_extraire_nom(&demande, UPL, nom_fichier) != 0) {
         serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
         return -1;
     }
@@ -519,7 +617,15 @@ int serveur_traiter_client(
         return -1;
     }
 
-    while (!transfert_termine && reception_reussie) {
+    if (transfert_compresse) {
+        if (serveur_recevoir_compresse(socket_client, fichier) == 0) {
+            transfert_termine = 1;
+        } else {
+            reception_reussie = 0;
+        }
+    }
+
+    while (!transfert_compresse && !transfert_termine && reception_reussie) {
         if (recevoir_paquet(socket_client, &demande) != 0) {
             reception_reussie = 0;
         } else if (demande.size == 0) {

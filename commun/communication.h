@@ -17,6 +17,7 @@ typedef struct{
 //cest les fraction de fichiers 
 
 int envoyer_tout(int sock, uint8_t *buf, size_t n);
+/* Les fonctions paquet renvoient 0 en cas de succes et -1 en cas d'erreur. */
 int envoyer_paquet(int sock, paquet *packet);
 int recevoir_tout(int sock, uint8_t *buffer, size_t n);
 int recevoir_paquet(int sock, paquet *packet);

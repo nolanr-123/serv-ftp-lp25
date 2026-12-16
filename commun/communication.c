@@ -25,14 +25,19 @@ int envoyer_tout(int sock,uint8_t *buf,size_t n) {
 }
 
 int envoyer_paquet(int sock, paquet *packet){
-    uint16_t size_packet = htons(packet->size);
-    if(envoyer_tout(sock,(uint8_t*)&size_packet,2) < 0){return -1;}
-    if(packet->size > 0){
-        int nb_env = envoyer_tout(sock,packet->data,packet->size);
-        return nb_env;
-    }else{
-        return 0;
+    if (packet == NULL || packet->size > MAX_SIZE_PAQUET) {
+        return -1;
     }
+
+    uint16_t size_packet = htons(packet->size);
+    if (envoyer_tout(sock, (uint8_t *)&size_packet, 2) < 0) {
+        return -1;
+    }
+    if (packet->size > 0 &&
+        envoyer_tout(sock, packet->data, packet->size) < 0) {
+        return -1;
+    }
+    return 0;
 }
 
 
@@ -52,11 +57,19 @@ int recevoir_tout(int sock,uint8_t *buffer,size_t n) {
 
 int recevoir_paquet(int sock,paquet *packet){
     uint16_t size_packet;
-    if(recevoir_tout(sock,(uint8_t*)&size_packet,2)<0){return -1;};
+    if (packet == NULL ||
+        recevoir_tout(sock, (uint8_t *)&size_packet, 2) < 0) {
+        return -1;
+    }
     packet->size = ntohs(size_packet); //ntohs permet de convertir un uint16 réseau en uint16 lisible sur la machine
-    if((packet->size)> MAX_SIZE_PAQUET){return -1;}
-    int nb_recu = recevoir_tout(sock, packet->data, packet->size);
-    return nb_recu;
+    if (packet->size > MAX_SIZE_PAQUET) {
+        return -1;
+    }
+    if (packet->size > 0 &&
+        recevoir_tout(sock, packet->data, packet->size) < 0) {
+        return -1;
+    }
+    return 0;
 }
 int connecter_tcp(const char *hote, uint16_t port) {
     struct addrinfo indications = {0};

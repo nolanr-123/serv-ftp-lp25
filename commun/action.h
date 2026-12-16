@@ -21,7 +21,8 @@ typedef enum{
     MDP,
     RM,
     INT,
-    LST
+    LST,
+    UPL_COMP
 }enum_action;
 
 

@@ -9,8 +9,8 @@ struct option options_client[] = {
     {.name="port",.has_arg=1,.flag=0,.val='P'},//si l'option pas appellé -> port par défault utilisé (2121)
     {.name="password",.has_arg=2,.flag=0,.val='p'},//si pas fournit à demander interactivement
     {.name="source",.has_arg=1,.flag=0,.val='f'},
-    {.name="upload",.has_arg=1,.flag=0,.val='u'},
-    {.name="compress",.has_arg=1,.flag=0,.val='z'},
+    {.name="upload",.has_arg=2,.flag=0,.val='u'},
+    {.name="compress",.has_arg=2,.flag=0,.val='z'},
     {.name="download",.has_arg=1,.flag=0,.val='d'},
     {.name="remove",.has_arg=1,.flag=0,.val='r'},
     {.name="interactive",.has_arg=0,.flag=0,.val='i'},
