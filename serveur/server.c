@@ -48,6 +48,10 @@ static int serveur_ecrire_tout(int fichier, const uint8_t *donnees, size_t taill
 
 
 
+/************************************ RECEPTION COMPRESSE ****************************************************************/
+
+
+
 static int serveur_recevoir_compresse(int socket_client, int fichier) {
     uint8_t *bloc_compresse = malloc(COMPRESS_TAILLE_BLOC_MAX);
     uint8_t *bloc_decompresse = malloc(COMPRESS_TAILLE_FRACTION);
@@ -111,6 +115,10 @@ terminer:
     free(bloc_decompresse);
     return resultat;
 }
+
+
+
+
 
 
 
