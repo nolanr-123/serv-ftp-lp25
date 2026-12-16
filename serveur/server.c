@@ -10,6 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <dirent.h>
 #include <unistd.h>
 
 #define REPONSE_OK 0
@@ -92,6 +93,112 @@ static int serveur_lire_tout(int fichier,uint8_t *donnees,size_t taille) {
 
 
 
+static int serveur_supprimer_repertoire(int repertoire_parent, const char *nom) {
+    int repertoire;
+    DIR *contenu;
+    struct dirent *entree;
+    struct stat informations;
+
+    /* openat ouvre le dossier par rapport au dossier parent, pas depuis le
+       répertoire courant du processus. */
+    repertoire = openat(repertoire_parent, nom, O_RDONLY | O_DIRECTORY | O_NOFOLLOW);
+    if (repertoire < 0) {
+        return -1;
+    }
+
+    contenu = fdopendir(repertoire);
+    if (contenu == NULL) {
+        close(repertoire);
+        return -1;
+    }
+
+    errno = 0;
+    while ((entree = readdir(contenu)) != NULL) {
+        if (strcmp(entree->d_name, ".") == 0 || strcmp(entree->d_name, "..") == 0) {
+            continue;
+        }
+
+        /* fstatat vérifie l'élément sans suivre un éventuel lien symbolique. */
+        if (fstatat(repertoire, entree->d_name, &informations, AT_SYMLINK_NOFOLLOW) != 0) {
+            closedir(contenu);
+            return -1;
+        }
+
+        if (S_ISDIR(informations.st_mode)) {
+            if (serveur_supprimer_repertoire(repertoire, entree->d_name) != 0) {
+                closedir(contenu);
+                return -1;
+            }
+        /* unlinkat supprime le fichier dans le dossier désigné par son descripteur. */
+        } else if (unlinkat(repertoire, entree->d_name, 0) != 0) {
+            closedir(contenu);
+            return -1;
+        }
+    }
+
+    if (errno != 0) {
+        closedir(contenu);
+        return -1;
+    }
+    if (closedir(contenu) != 0) {
+        return -1;
+    }
+    /* AT_REMOVEDIR indique à unlinkat de supprimer un dossier vide. */
+    return unlinkat(repertoire_parent, nom, AT_REMOVEDIR);
+}
+
+
+
+static int serveur_supprimer(int socket_client, const configuration_serveur *configuration, const char *nom) {
+    int repertoire;
+    struct stat informations;
+
+    if (mkdir(configuration->repertoire_racine, 0755) < 0 && errno != EEXIST) {
+        perror("mkdir");
+        serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+        return -1;
+    }
+
+    /* On garde un descripteur de la racine pour empêcher les opérations hors
+       du répertoire racine. */
+    repertoire = open(configuration->repertoire_racine, O_RDONLY | O_DIRECTORY);
+    if (repertoire < 0) {
+        perror("open repertoire");
+        serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+        return -1;
+    }
+
+    /* fstatat travaille ici à partir de la racine déjà ouverte. */
+    if (fstatat(repertoire, nom, &informations, AT_SYMLINK_NOFOLLOW) != 0 ||
+        (!S_ISREG(informations.st_mode) && !S_ISDIR(informations.st_mode))) {
+        close(repertoire);
+        serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+        return -1;
+    }
+
+    if (S_ISDIR(informations.st_mode)) {
+        if (serveur_supprimer_repertoire(repertoire, nom) != 0) {
+            perror("unlink dossier");
+            close(repertoire);
+            serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+            return -1;
+        }
+    } else if (unlinkat(repertoire, nom, 0) != 0) {
+        perror("unlink fichier");
+        close(repertoire);
+        serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+        return -1;
+    }
+
+    close(repertoire);
+    if (serveur_envoyer_reponse(socket_client, REPONSE_OK) != 0) {
+        return -1;
+    }
+    return 0;
+}
+
+
+
 static int serveur_envoyer_taille(int socket_client, uint64_t taille) {
     paquet reponse = {0};
     unsigned int index;
@@ -155,9 +262,7 @@ static int serveur_telecharger(int socket_client, const configuration_serveur *c
     }
 
     while (taille_restante > 0) {
-        size_t taille_bloc = taille_restante < TRANSFER_TAILLE_BLOC
-            ? (size_t)taille_restante
-            : TRANSFER_TAILLE_BLOC;
+        size_t taille_bloc = taille_restante < TRANSFER_TAILLE_BLOC ? (size_t)taille_restante : TRANSFER_TAILLE_BLOC;
 
         if (serveur_lire_tout(fichier, bloc.data, taille_bloc) != 0) {
             perror("read");
@@ -373,10 +478,15 @@ int serveur_traiter_client(
             nom_fichier);
     }
 
-    if (serveur_extraire_nom(
-            &demande,
-            UPL,
-            nom_fichier) != 0) {
+    if (demande.size >= 2 && demande.data[0] == RM) {
+        if (serveur_extraire_nom(&demande, RM, nom_fichier) != 0) {
+            serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+            return -1;
+        }
+        return serveur_supprimer(socket_client, configuration, nom_fichier);
+    }
+
+    if (serveur_extraire_nom(&demande, UPL, nom_fichier) != 0) {
         serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
         return -1;
     }
@@ -393,8 +503,9 @@ int serveur_traiter_client(
         return -1;
     }
 
-    fichier = openat(repertoire, nom_fichier,
-                     O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0644);
+    /* openat crée/tronque le fichier à partir du dossier racine ouvert,
+       plutôt qu'en utilisant directement un chemin complet. */
+    fichier = openat(repertoire, nom_fichier, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0644);
     if (fichier < 0) {
         perror("open fichier");
         close(repertoire);
