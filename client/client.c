@@ -1,11 +1,18 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <getopt.h>
 #include <string.h>
+#include <sys/socket.h>	
+#include <arpa/inet.h>	
+
 #include "client.h"
+
+#define VAL_MAX_UNSIGNED_SHORT 65535
+
 
 int main(int argc, char *argv[]) {
 	int opt = 0;
-	client_config configuration_client ={.server=NULL, .port=2121, .password=NULL, .source=NULL, .action=NO_ACTIONS};
+	client_config configuration_client ={.server=NULL, .port=2121, .password=NULL, .source=NULL, .action=NO_ACTIONS, .compress=false};
 
 	while((opt = getopt_long(argc, argv, "hs:P:p::f:uzd:r:i", my_options, NULL)) != -1) {
 		switch (opt) {
@@ -32,16 +39,22 @@ int main(int argc, char *argv[]) {
 				strcpy(configuration_client.server, optarg);
 				break;
 				
-			case 'P':
-				unsigned long port = strtoul(optarg);
-				
+			case 'P': 
+				char *end_port_ptr;
+				unsigned long port = strtoul(optarg,&end_port_ptr,10);
+
+				if (optarg == end_port_ptr || *end_port_ptr != '\0' || port > VAL_MAX_UNSIGNED_SHORT) {
+					printf("Erreur : numéro de port invalide.\n");
+					return -1;
+				}
+				configuration_client.port = (unsigned short)port;
 				break;
             case 'p':
-				/* Do something with 'p'*/
+				strcpy(configuration_client.password,optarg);
 				break;
 				
 			case 'f':
-				/* Do something with 'f'*/
+				strcpy(configuration_client.source,optarg);
 				break;
 				
 			case 'u':
@@ -52,11 +65,7 @@ int main(int argc, char *argv[]) {
 				configuration_client.action = UPLOAD;
 				break;
             case 'z':
-				if (configuration_client.action != NO_ACTIONS){
-					printf("usage %s : L'option -z , --compress ne peut pas être utilisée avec une autre option de mode\n", argv[0]);
-					break;
-				}
-				configuration_client.action = COMPRESS;
+				configuration_client.compress = true;
 				break;
 				
 			case 'd':
@@ -85,7 +94,51 @@ int main(int argc, char *argv[]) {
 		}
 	}
 
+	if(configuration_client.password == NULL){
+		printf("Vous n'avez pas entré de mot de passe\nVeuillez le renseignez ci dessous :\n");
+		scanf("%s",configuration_client);
+	}
 
+	int sock;
+	struct sockaddr_in adresse_server;
 
+	sock = socket(AF_INET , SOCK_STREAM , 0);
+	if(sock == -1){
+		printf("Could not create socket\n");
+		return -1;
+	}
+
+	if(configuration_client.server == NULL){
+		printf("Vous n'avez pas entrez l'adresse IP du serveur\n");
+		return -1;
+	}
+	
+	memset(&adresse_server, 0, sizeof(adresse_server));
+	adresse_server.sin_family = AF_INET;
+	adresse_server.sin_addr.s_addr = inet_addr(configuration_client.server);
+	adresse_server.sin_port = htons(configuration_client.port);
+
+	if (connect(sock , (struct sockaddr *)&adresse_server , sizeof(adresse_server)) < 0){
+		printf("connect failed\n");
+		return 1;
+	}
+	printf("Vous êtes connectez a l'adresse %s sur le port %d",configuration_client.server,configuration_client.port);
+
+	switch(configuration_client.action){
+		case NO_ACTIONS:
+			goto INTERACTIVE_MOD;
+
+		case UPLOAD:
+
+		case DOWNLOAD:
+
+		case INTERACTIVE:
+			goto INTERACTIVE_MOD;
+
+		case REMOVE:
+
+		INTERACTIVE_MOD : 
+			/*instruction pour laner le mode interactif*/
+	}
 	return 0;
 }
