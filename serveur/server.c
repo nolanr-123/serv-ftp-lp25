@@ -48,10 +48,6 @@ static int serveur_ecrire_tout(int fichier, const uint8_t *donnees, size_t taill
 
 
 
-/************************************ RECEPTION COMPRESSE ****************************************************************/
-
-
-
 static int serveur_recevoir_compresse(int socket_client, int fichier) {
     uint8_t *bloc_compresse = malloc(COMPRESS_TAILLE_BLOC_MAX);
     uint8_t *bloc_decompresse = malloc(COMPRESS_TAILLE_FRACTION);
@@ -115,10 +111,6 @@ terminer:
     free(bloc_decompresse);
     return resultat;
 }
-
-
-
-
 
 
 
@@ -272,6 +264,96 @@ static int serveur_supprimer(int socket_client, const configuration_serveur *con
     return 0;
 }
 
+
+
+static int serveur_lister(int socket_client, const configuration_serveur *configuration) {
+    int descripteur;
+    DIR *contenu;
+    struct dirent *entree;
+    struct stat informations;
+    int erreur_liste = 0;
+    paquet reponse = {0};
+
+    descripteur = open(configuration->repertoire_racine, O_RDONLY | O_DIRECTORY);
+    if (descripteur < 0) {
+        perror("open repertoire");
+        serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+        return -1;
+    }
+
+    contenu = fdopendir(descripteur);
+    if (contenu == NULL) {
+        perror("fdopendir");
+        close(descripteur);
+        serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+        return -1;
+    }
+
+    if (serveur_envoyer_reponse(socket_client, REPONSE_OK) != 0) {
+        closedir(contenu);
+        return -1;
+    }
+
+    while (1) {
+        errno = 0;
+        entree = readdir(contenu);
+        if (entree == NULL) {
+            if (errno != 0) {
+                perror("readdir");
+                erreur_liste = 1;
+            }
+            break;
+        }
+
+        if (strcmp(entree->d_name, ".") == 0 ||
+            strcmp(entree->d_name, "..") == 0) {
+            continue;
+        }
+
+        if (fstatat(
+                dirfd(contenu),
+                entree->d_name,
+                &informations,
+                AT_SYMLINK_NOFOLLOW) != 0) {
+            perror("fstatat");
+            erreur_liste = 1;
+            break;
+        }
+
+        if (!S_ISREG(informations.st_mode) && !S_ISDIR(informations.st_mode)) {
+            continue;
+        }
+
+        /* Après le statut OK, chaque entrée est 'F' ou 'D' suivi du nom.
+           'E' signale une erreur et un paquet vide termine la liste. */
+        reponse.data[0] = S_ISDIR(informations.st_mode) ? 'D' : 'F';
+        memcpy(&reponse.data[1], entree->d_name, strlen(entree->d_name));
+        reponse.size = (uint16_t)(strlen(entree->d_name) + 1);
+        if (envoyer_paquet(socket_client, &reponse) != 0) {
+            closedir(contenu);
+            return -1;
+        }
+    }
+
+    if (closedir(contenu) != 0) {
+        perror("closedir");
+        erreur_liste = 1;
+    }
+
+    if (erreur_liste) {
+        reponse.data[0] = 'E';
+        reponse.size = 1;
+        if (envoyer_paquet(socket_client, &reponse) != 0) {
+            return -1;
+        }
+    }
+
+    reponse.size = 0;
+    if (envoyer_paquet(socket_client, &reponse) != 0) {
+        return -1;
+    }
+    return erreur_liste ? -1 : 0;
+}
 
 
 
@@ -562,6 +644,14 @@ int serveur_traiter_client(
     if (recevoir_paquet(socket_client, &demande) != 0) {
         serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
         return -1;
+    }
+
+    if (demande.size > 0 && demande.data[0] == LST) {
+        if (demande.size != 1) {
+            serveur_envoyer_reponse(socket_client, REPONSE_ERREUR);
+            return -1;
+        }
+        return serveur_lister(socket_client, configuration);
     }
 
     if (demande.size >= 2 && demande.data[0] == DL) {
