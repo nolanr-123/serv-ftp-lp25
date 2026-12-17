@@ -6,6 +6,9 @@
 #include <arpa/inet.h>	
 
 #include "client.h"
+#include "../commun/communication.h"
+#include "../commun/action.h"
+
 
 #define VAL_MAX_UNSIGNED_SHORT 65535
 
@@ -129,13 +132,105 @@ int main(int argc, char *argv[]) {
 			goto INTERACTIVE_MOD;
 
 		case UPLOAD:
+			if(configuration_client.source == NULL){
+				printf("Il manque une source\n");
+				return -1;
+			}
+			FILE *f_UPLOAD = fopen(configuration_client.source,"rb");
+			if(!f_UPLOAD){
+				return -1;
+			}
+			if(configuration_client.compress == true){
+				if(compress_file_and_send(configuration_client.source,sock) < 0){
+					fclose(f_UPLOAD);
+					return -1;
+				}
+			}else{
+				uint16_t nb_lu;
+				uint8_t buffer_UPLOAD[MAX_SIZE-1];
+				while((nb_lu = fread(buffer_UPLOAD,1,MAX_SIZE-1,f_UPLOAD))>0){
+					paquet packet_UPLOAD;
+					packet_UPLOAD.size = nb_lu + 1;
+					packet_UPLOAD.data[0] = UPL;
+					memcpy(packet_UPLOAD.data + 1,buffer_UPLOAD,nb_lu);
+
+					if(envoyer_paquet(sock,&packet_UPLOAD) < 0){
+						printf("erreur d'envoie\n");
+						fclose(f_UPLOAD);
+						return -1;
+					}
+				}
+				if(ferror(f_UPLOAD)){
+					printf("erreur de lecture\n");
+					fclose(f_UPLOAD);
+					return -1;
+				}
+				//envoie du paquet vide pour indiquer la fin
+				paquet packet_UPLOAD_FIN;
+				packet_UPLOAD_FIN.size = 0;
+				if(envoyer_paquet(sock,&packet_UPLOAD_FIN) < 0){
+						printf("erreur d'envoie\n");
+						fclose(f_UPLOAD);
+						return -1;
+				}
+			}
+			fclose(f_UPLOAD);
+			
 
 		case DOWNLOAD:
+			{
+			paquet packet_DOWNLOAD;
+			packet_DOWNLOAD.data[0] = DL;
+			memcpy(packet_DOWNLOAD.data + 1,configuration_client.source,strlen(configuration_client.source));
+			packet_DOWNLOAD.size = strlen(configuration_client.source) + 1;
+
+			if(envoyer_paquet(sock,&packet_DOWNLOAD) < 0){
+				printf("erreur d'envoie\n");
+				return -1;
+			}
+
+			char path_to_DL[1024];
+			printf("Où voulez vous télécharger ce fichier ?\n");
+			scanf("%s",path_to_DL);
+
+			FILE *f_DOWNLOAD = fopen(path_to_DL,"wb");
+			if(!f_DOWNLOAD){
+				printf("erreur d'ouverture\n");
+				return -1;
+			}
+
+			while(1){			
+				paquet packet_recu;
+				if(recevoir_paquet(sock,&packet_recu) < 0){
+					printf("erreur de recu\n");
+					fclose(f_DOWNLOAD);
+					return -1;
+				}
+				if(packet_recu.size == 0){
+					break;
+				}
+
+				fwrite(packet_recu.data,1,packet_recu.size,f_DOWNLOAD);
+			}
+			fclose(f_DOWNLOAD);
+		}
 
 		case INTERACTIVE:
 			goto INTERACTIVE_MOD;
 
 		case REMOVE:
+			{
+			paquet packet_REMOVE;
+			packet_REMOVE.data[0] = RM;
+			memcpy(packet_REMOVE.data + 1,configuration_client.source,strlen(configuration_client.source));
+			packet_REMOVE.size = strlen(configuration_client.source) + 1;
+
+			if(envoyer_paquet(sock,&packet_REMOVE) < 0){
+				printf("erreur d'envoie\n");
+				return -1;
+			}
+			}
+
 
 		INTERACTIVE_MOD : 
 			/*instruction pour laner le mode interactif*/

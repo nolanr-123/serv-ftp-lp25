@@ -3,6 +3,7 @@
 
 #include <getopt.h>
 #include <stdint.h>
+#include <stdbool.h>
 
 /* 
 Le programme (client) est piloté par des options en ligne de commande. On attend au minimum :
@@ -46,7 +47,6 @@ struct option my_options[] = {
 typedef enum {
     NO_ACTIONS = 0,
     UPLOAD,
-    COMPRESS,
     DOWNLOAD,
     REMOVE,
     INTERACTIVE,
@@ -57,7 +57,8 @@ typedef struct {
     uint16_t port;    // Port du serveur FTP
     char password[256]; // Mot de passe de connexion
     char source[1024]; // Chemin du fichier ou dossier source
-    client_actions action; // Action à effectuer (UPLOAD, COMPRESS, DOWNLOAD, REMOVE, INTERACTIVE)
+    client_actions action; // Action à effectuer (UPLOAD, DOWNLOAD, REMOVE, INTERACTIVE)
+    bool compress;
 } client_config;
 
 #endif
