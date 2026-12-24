@@ -137,7 +137,7 @@ int main(){
     char *localfiles[3][2] = {{"[D] src/", "3"}, {"[F] test.txt", "3"}, {"[F] rapport.pdf", "3"}};
 
     int taille_serverfiles = 3;
-    char *serverfiles[3][2] = {{"[D] ..", "2"}, {"[F] note.txt", "2"}, {"[F] image.jpg", "2"}};
+    char *serverfiles[3][2] = {{"[D] ..", "2"}, {"[F] note.txt", "2"}, {"[D] dossier_test", "2"}};
 
     int active_window = 0;
 
@@ -174,6 +174,9 @@ int main(){
                 highlight++;
                 if (highlight == 3) highlight = 0;
                 break;
+            case '\n' :
+                // changement de dossier
+                break;
             case '\t':
                 if (active_window == 1){
                     active_window--;
@@ -182,7 +185,7 @@ int main(){
                     active_window++;
                 }
                 highlight = 0;
-                break;
+                break; 
             case ' ':
                 if (active_window == 0){
                     if (strcmp(localfiles[highlight][1], "4") == 0) {
